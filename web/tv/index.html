@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>holox</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/shared/tokens.css">
+<link rel="stylesheet" href="tv.css">
+</head>
+<body>
+  <div class="bulb"></div>
+
+  <div class="stage">
+    <header class="masthead">
+      <div class="brand">
+        <span class="brand-mark">holox</span>
+        <span class="brand-rule" aria-hidden="true"></span>
+      </div>
+      <div class="masthead-right">
+        <div class="conn" id="conn"><i></i><span>starting</span></div>
+        <time class="clock" id="clock">--:--</time>
+      </div>
+    </header>
+
+    <main class="main">
+      <p class="eyebrow mono-label" id="eyebrow">choose a source</p>
+      <div class="rail" id="rail"></div>
+      <p class="empty" id="empty" hidden>
+        No sources yet. Add them in <code>config/sources.json</code>.
+      </p>
+    </main>
+
+    <footer class="footer">
+      <section class="pair" id="pair">
+        <div class="qr-frame">
+          <img id="qr" alt="Pairing QR code" width="150" height="150">
+          <div class="qr-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="pair-copy">
+          <p class="mono-label">point your phone here</p>
+          <p class="pair-url" id="pairUrl">&nbsp;</p>
+          <p class="pair-code-row">
+            <span class="mono-label">code</span>
+            <span class="pair-code" id="pairCode">------</span>
+          </p>
+        </div>
+      </section>
+      <p class="hint" id="hint"></p>
+    </footer>
+  </div>
+
+  <div class="vignette"></div>
+  <div class="grain"></div>
+
+  <script type="module" src="tv.js"></script>
+</body>
+</html>

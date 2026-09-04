@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#07080c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="holox">
+<title>holox remote</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/shared/tokens.css">
+<link rel="stylesheet" href="remote.css">
+</head>
+<body>
+  <div class="bulb"></div>
+
+  <!-- Pairing gate. Shown until this phone holds a token. -->
+  <section class="gate" id="gate" hidden>
+    <div class="gate-inner">
+      <h1 class="gate-title">holox</h1>
+      <p class="gate-copy">Enter the code shown on your TV.</p>
+      <form id="pairForm" class="gate-form">
+        <input id="pairInput" class="gate-input" inputmode="text" autocapitalize="characters"
+               autocomplete="off" spellcheck="false" maxlength="6" placeholder="------" aria-label="Pairing code">
+        <button class="gate-button" type="submit">Pair</button>
+      </form>
+      <p class="gate-error" id="pairError" role="alert"></p>
+    </div>
+  </section>
+
+  <!-- Remote proper. -->
+  <main class="app" id="app" hidden>
+    <header class="bar">
+      <button class="icon-button" id="btnHome" aria-label="Launcher">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>
+      </button>
+      <div class="bar-mid">
+        <span class="bar-source" id="barSource">launcher</span>
+        <span class="bar-conn" id="barConn">connecting</span>
+      </div>
+      <button class="icon-button" id="btnBack" aria-label="Back">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </header>
+
+    <section class="now" id="now" hidden>
+      <p class="now-title" id="nowTitle"></p>
+      <div class="scrub" id="scrub">
+        <div class="scrub-track"><div class="scrub-fill" id="scrubFill"></div></div>
+        <div class="scrub-times"><span id="tNow">0:00</span><span id="tEnd">0:00</span></div>
+      </div>
+    </section>
+
+    <form class="search" id="searchForm">
+      <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="searchInput" class="search-input" type="search" placeholder="Search films and series"
+             enterkeyhint="search" autocomplete="off" aria-label="Search">
+    </form>
+
+    <div class="modes" role="tablist" aria-label="Input mode">
+      <button class="mode is-on" id="modePad" role="tab" aria-selected="true">Trackpad</button>
+      <button class="mode" id="modeDpad" role="tab" aria-selected="false">D-pad</button>
+    </div>
+
+    <!-- Trackpad -->
+    <section class="pad" id="pad" aria-label="Trackpad. Drag to move, tap to click, two fingers to scroll.">
+      <span class="pad-hint" id="padHint">drag &nbsp;·&nbsp; tap to click &nbsp;·&nbsp; two fingers to scroll</span>
+      <span class="ripple" id="ripple" aria-hidden="true"></span>
+    </section>
+
+    <!-- D-pad -->
+    <section class="dpad" id="dpad" hidden aria-label="Directional pad">
+      <button class="dkey dkey-up"    data-key="ArrowUp"    aria-label="Up"></button>
+      <button class="dkey dkey-left"  data-key="ArrowLeft"  aria-label="Left"></button>
+      <button class="dkey dkey-ok"    data-key="Enter"      aria-label="Select">OK</button>
+      <button class="dkey dkey-right" data-key="ArrowRight" aria-label="Right"></button>
+      <button class="dkey dkey-down"  data-key="ArrowDown"  aria-label="Down"></button>
+    </section>
+
+    <section class="transport" id="transport">
+      <button class="tbtn" id="btnBack15" aria-label="Back 15 seconds">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M19 12A7 7 0 1 1 12 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          <path d="M12 2.2 8.8 5 12 7.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="12.4" y="15.6" text-anchor="middle" font-size="7.5" font-family="monospace" fill="currentColor">15</text>
+        </svg>
+      </button>
+      <button class="tbtn tbtn-play" id="btnPlay" aria-label="Play or pause">
+        <svg viewBox="0 0 24 24" id="playIcon" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+      </button>
+      <button class="tbtn" id="btnFwd15" aria-label="Forward 15 seconds">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 12A7 7 0 1 0 12 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          <path d="M12 2.2 15.2 5 12 7.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="11.6" y="15.6" text-anchor="middle" font-size="7.5" font-family="monospace" fill="currentColor">15</text>
+        </svg>
+      </button>
+    </section>
+
+    <section class="utils">
+      <button class="ubtn" id="btnVolDown" aria-label="Volume down">–</button>
+      <button class="ubtn" id="btnMute" aria-label="Mute">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <button class="ubtn" id="btnVolUp" aria-label="Volume up">+</button>
+      <button class="ubtn" id="btnFull" aria-label="Fullscreen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </section>
+
+    <p class="hint" id="hint"></p>
+
+    <nav class="chips" id="chips" aria-label="Sources"></nav>
+  </main>
+
+  <div class="grain"></div>
+
+  <script type="module" src="remote.js"></script>
+</body>
+</html>

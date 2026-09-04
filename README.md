@@ -1,0 +1,151 @@
+# holox
+
+Turns a laptop wired to a TV into a media device you drive from your phone.
+
+The TV shows a launcher. Pick a source and the screen is handed to that site's
+own interface. Your phone becomes a real remote: trackpad, D-pad, keyboard,
+transport controls, and search.
+
+holox is a **remote control and shell**, not a media aggregator. It does not
+scrape catalogues or extract streams. When you search, your phone sends the
+query and the TV's browser goes to that site's own search page — so nothing
+here breaks when a site changes its markup.
+
+## What it does
+
+- **Launcher on the TV.** Sources as tiles, clock, pairing QR code.
+- **Phone remote.** Trackpad with a visible cursor, D-pad, text entry, play /
+  pause / seek, system volume, fullscreen.
+- **Warm tabs.** Each source keeps its own tab, so switching back to your
+  library lands where you left off instead of reloading.
+- **Search that survives redesigns.** URL-based per source, with an in-page
+  fallback, and a plain "type to the screen" mode when neither works.
+- **Cast.** Send any URL from the phone to the TV.
+
+## Requirements
+
+- Windows with Microsoft Edge (Edge, not Chrome: it gets a better Widevine
+  tier, which is what makes DRM-protected sources playable)
+- Node.js 20 or newer
+- The laptop and phone on the same network
+
+## Quick start
+
+```bash
+npm install
+npm start
+```
+
+Edge opens fullscreen on the TV showing the launcher. Scan the QR code on
+screen with your phone's camera; it opens the remote and pairs automatically.
+
+To run without taking over the screen while you are working on it:
+
+```bash
+HOLOX_KIOSK=0 npm run dev
+```
+
+## Adding sources
+
+Edit `config/sources.json`. A source is a name and a URL:
+
+```json
+{
+  "sources": [
+    { "id": "jellyfin", "name": "Library",  "url": "http://localhost:8096", "adapter": "jellyfin", "color": "#00a4dc", "icon": "🎬" },
+    { "id": "youtube",  "name": "YouTube",  "url": "https://www.youtube.com", "adapter": "youtube",  "color": "#ff0033", "icon": "📺" },
+    { "id": "netflix",  "name": "Netflix",  "url": "https://www.netflix.com", "adapter": "netflix",  "color": "#e50914", "icon": "🍿" },
+    { "id": "anything", "name": "Any site", "url": "https://example.com",     "color": "#8b5cf6",   "icon": "🌐" }
+  ]
+}
+```
+
+`icon` is an emoji or a URL to artwork. `adapter` is optional — leave it out and
+the source still works, it just falls back to the generic search behaviour.
+
+Restart holox after editing.
+
+### Adapters
+
+An adapter teaches holox how to search one site. They live in
+`src/browser/adapters/index.ts` and are usually one line:
+
+```ts
+netflix: { id: 'netflix', searchUrl: 'https://www.netflix.com/search?q={q}' },
+```
+
+`{q}` is the URL-encoded query, `{base}` the source's origin.
+
+**Adapters are never required to watch something.** Play, pause and seek work by
+reading the page's `<video>` element directly, which nearly every site uses. An
+adapter only adds typed search.
+
+## Settings
+
+All optional, all environment variables:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `HOLOX_PORT` | `8722` | HTTP and WebSocket port |
+| `HOLOX_CDP_PORT` | `9222` | DevTools port Edge is launched with (loopback only) |
+| `HOLOX_KIOSK` | `1` | `0` launches a normal window instead of fullscreen |
+| `HOLOX_EDGE` | auto | Full path to `msedge.exe` if it is not in the usual place |
+| `HOLOX_AUTH` | `1` | `0` disables pairing — local development only |
+| `HOLOX_MANAGE_BROWSER` | `1` | `0` attaches to a browser you started yourself |
+| `HOLOX_MDNS` | `1` | Advertise `holox.local` |
+| `HOLOX_LOG` | `info` | `debug` for verbose logging |
+
+## Pairing
+
+Anything connecting from loopback is the TV itself and is trusted. Anything
+from the network is a phone and needs a token, obtained by scanning the QR code
+or typing the six-character code shown on the TV.
+
+Each code is good for one device and rotates after use. Tokens live in
+`.holox/tokens.json`; delete that file to unpair everything.
+
+This is not protection against a determined attacker on your network. It stops
+holox being an open "navigate my TV anywhere" endpoint that anything on the LAN
+can drive.
+
+## Running it as a TV box
+
+**Never sleep.** The wake-on-TV problem is best solved by not sleeping. An idle
+laptop with its display off draws roughly 5–10W. Set the power plan to never
+sleep, display off after a few minutes, and closing the lid to do nothing.
+
+**Start on boot.** Task Scheduler → new task → trigger *At log on*, action
+`npm start` with the project as the working directory, and tick *Run whether
+user is logged on or not*.
+
+## Development
+
+```bash
+npm run dev        # restart on change, windowed browser
+npm test           # unit tests
+npm run typecheck
+npm run smoke      # end-to-end checks against a running instance
+```
+
+The smoke test pairs, drives the browser over the real protocol and asserts the
+TV actually navigated. Run it with holox already running.
+
+## Known limitations
+
+- **Out-of-process iframes.** Position and seeking are read from the page's
+  `<video>` element, including inside iframes. A cross-origin iframe that the
+  browser puts in its own process is not reachable, so those players lose the
+  seek bar and fall back to the trackpad. Nothing breaks; the remote says so.
+- **No PWA install or Android share-target.** Both need a secure context, and
+  holox serves plain HTTP over the LAN. Add to home screen still works, and
+  casting works by sending a URL from the remote. A local certificate would
+  lift this.
+- **Volume has no readback.** Steps only, like a TV remote. Reading the Windows
+  volume level would need a native audio module.
+- **Windows only** for volume and display-off. Everything else is portable.
+
+## What is deliberately not here
+
+Games and native app launching: every source is a web target, which keeps the
+launcher simple. Download automation (Sonarr/Radarr/Prowlarr) is a separate
+stack — point a source at your library server and it shows up as a tile.

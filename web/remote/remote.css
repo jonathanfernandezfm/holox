@@ -1,0 +1,529 @@
+/*
+ * The phone remote.
+ *
+ * Held in one hand, in a dark room, usually without looking at it. That drives
+ * everything: large targets, no bright surfaces, controls in the same place
+ * every time, and haptics so a press confirms itself without a glance.
+ */
+
+html {
+  font-size: 16px;
+  height: 100%;
+}
+
+body {
+  min-height: 100dvh;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* --------------------------------------------------------------- pair gate */
+
+.gate {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+  background: var(--ink);
+}
+
+.gate-inner {
+  width: min(22rem, 100%);
+  text-align: center;
+  animation: rise 0.7s var(--ease) both;
+}
+
+.gate-title {
+  font-family: var(--display);
+  font-size: 3rem;
+  font-style: italic;
+  margin: 0 0 0.4rem;
+  color: var(--bone);
+}
+
+.gate-copy {
+  margin: 0 0 2rem;
+  font-size: 0.82rem;
+  color: var(--bone-2);
+  line-height: 1.6;
+}
+
+.gate-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.gate-input {
+  width: 100%;
+  padding: 1.05rem 1rem;
+  font-family: var(--mono);
+  font-size: 1.6rem;
+  font-weight: 500;
+  letter-spacing: 0.4em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--ember);
+  background: var(--ink-2);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  outline: none;
+  transition: border-color 0.3s var(--ease);
+}
+
+.gate-input:focus {
+  border-color: var(--ember-deep);
+}
+
+.gate-input::placeholder {
+  color: var(--bone-3);
+  letter-spacing: 0.4em;
+}
+
+.gate-button {
+  padding: 1.05rem;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--ember);
+  border: 0;
+  border-radius: 12px;
+}
+
+.gate-button:active {
+  background: var(--ember-hot);
+}
+
+.gate-error {
+  min-height: 1.2rem;
+  margin: 1rem 0 0;
+  font-size: 0.72rem;
+  color: var(--bad);
+}
+
+/* --------------------------------------------------------------- app shell */
+
+.app {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  min-height: 100dvh;
+  padding:
+    calc(env(safe-area-inset-top) + 0.7rem)
+    calc(env(safe-area-inset-right) + 0.9rem)
+    calc(env(safe-area-inset-bottom) + 0.7rem)
+    calc(env(safe-area-inset-left) + 0.9rem);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.bar-mid {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+.bar-source {
+  display: block;
+  font-family: var(--display);
+  font-size: 1.3rem;
+  line-height: 1.1;
+  color: var(--bone);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bar-conn {
+  display: block;
+  font-size: 0.56rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--bone-3);
+}
+
+.bar-conn.is-live { color: var(--ok); }
+.bar-conn.is-down { color: var(--bad); }
+
+.icon-button {
+  flex: none;
+  width: 2.9rem;
+  height: 2.9rem;
+  display: grid;
+  place-items: center;
+  color: var(--bone-2);
+  background: var(--ink-2);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+
+.icon-button svg { width: 1.35rem; height: 1.35rem; fill: currentColor; }
+.icon-button:active { background: var(--ink-3); color: var(--ember); }
+
+/* ------------------------------------------------------------ now playing */
+
+.now {
+  padding: 0.85rem 1rem;
+  background: var(--ink-2);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  animation: rise 0.4s var(--ease) both;
+}
+
+.now-title {
+  margin: 0 0 0.6rem;
+  font-size: 0.78rem;
+  color: var(--bone-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scrub[hidden] { display: none; }
+
+.scrub-track {
+  height: 0.3rem;
+  border-radius: 999px;
+  background: var(--ink-4);
+  overflow: hidden;
+}
+
+.scrub-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--ember-deep), var(--ember));
+  /* Matches the 500ms server poll so the bar glides instead of stepping. */
+  transition: width 0.5s linear;
+}
+
+.scrub-times {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.4rem;
+  font-size: 0.6rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--bone-3);
+}
+
+/* ------------------------------------------------------------------ search */
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-icon {
+  position: absolute;
+  left: 0.95rem;
+  width: 1.05rem;
+  height: 1.05rem;
+  color: var(--bone-3);
+  pointer-events: none;
+}
+
+.search-input {
+  width: 100%;
+  padding: 0.95rem 1rem 0.95rem 2.6rem;
+  font-family: var(--mono);
+  font-size: 0.86rem;
+  color: var(--bone);
+  background: var(--ink-2);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  outline: none;
+  transition: border-color 0.3s var(--ease);
+}
+
+.search-input:focus { border-color: var(--ember-deep); }
+.search-input::placeholder { color: var(--bone-3); }
+.search-input:disabled { opacity: 0.4; }
+.search-input::-webkit-search-cancel-button { -webkit-appearance: none; }
+
+/* ------------------------------------------------------------------- modes */
+
+.modes {
+  display: flex;
+  gap: 0.35rem;
+  padding: 0.25rem;
+  background: var(--ink-2);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+
+.mode {
+  flex: 1;
+  padding: 0.6rem;
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bone-3);
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  transition: background 0.3s var(--ease), color 0.3s var(--ease);
+}
+
+.mode.is-on {
+  color: var(--ink);
+  background: var(--ember);
+}
+
+/* ---------------------------------------------------------------- trackpad */
+
+.pad {
+  position: relative;
+  flex: 1;
+  min-height: 9rem;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 1px 1px, rgba(242, 233, 221, 0.09) 1px, transparent 0) 0 0 / 22px 22px,
+    var(--ink-2);
+  /* Without this the browser steals the drag for scrolling and pull-to-refresh. */
+  touch-action: none;
+  transition: border-color 0.25s var(--ease);
+}
+
+.pad.is-active { border-color: var(--ember-deep); }
+
+.pad-hint {
+  font-size: 0.58rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--bone-3);
+  transition: opacity 0.3s var(--ease);
+  pointer-events: none;
+}
+
+.pad.is-active .pad-hint { opacity: 0; }
+
+.ripple {
+  position: absolute;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin: -2.25rem 0 0 -2.25rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 178, 107, 0.5), transparent 65%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ripple.is-firing { animation: ripple 0.45s var(--ease); }
+
+@keyframes ripple {
+  from { opacity: 0.9; transform: scale(0.35); }
+  to   { opacity: 0;   transform: scale(1.5); }
+}
+
+/* -------------------------------------------------------------------- dpad */
+
+.dpad {
+  flex: 1;
+  min-height: 9rem;
+  display: grid;
+  grid-template-areas:
+    '.    up    .'
+    'left ok    right'
+    '.    down  .';
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 0.5rem;
+  place-content: center;
+  padding: 0.8rem;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  background: var(--ink-2);
+}
+
+.dkey {
+  position: relative;
+  width: 4.4rem;
+  height: 4.4rem;
+  color: var(--bone-2);
+  background: var(--ink-3);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+}
+
+.dkey:active { background: var(--ink-4); border-color: var(--ember-deep); }
+
+/* Chevrons drawn in CSS: no icon font, no extra requests. */
+.dkey-up, .dkey-down, .dkey-left, .dkey-right { color: transparent; }
+
+.dkey-up::before, .dkey-down::before, .dkey-left::before, .dkey-right::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 0.85rem;
+  height: 0.85rem;
+  border: solid var(--bone-2);
+  border-width: 2px 2px 0 0;
+}
+
+.dkey-up::before    { grid-area: up;    transform: translateY(0.2rem) rotate(-45deg); }
+.dkey-down::before  { transform: translateY(-0.2rem) rotate(135deg); }
+.dkey-left::before  { transform: translateX(0.2rem) rotate(-135deg); }
+.dkey-right::before { transform: translateX(-0.2rem) rotate(45deg); }
+
+.dkey-up    { grid-area: up; }
+.dkey-down  { grid-area: down; }
+.dkey-left  { grid-area: left; }
+.dkey-right { grid-area: right; }
+
+.dkey-ok {
+  grid-area: ok;
+  color: var(--ink);
+  background: var(--ember);
+  border-color: transparent;
+  font-weight: 500;
+}
+
+.dkey-ok:active { background: var(--ember-hot); }
+
+/* --------------------------------------------------------------- transport */
+
+.transport {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.1rem;
+}
+
+.tbtn {
+  position: relative;
+  width: 3.6rem;
+  height: 3.6rem;
+  display: grid;
+  place-items: center;
+  color: var(--bone-2);
+  background: var(--ink-2);
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  transition: transform 0.15s var(--ease), opacity 0.3s var(--ease);
+}
+
+.tbtn svg { width: 1.5rem; height: 1.5rem; fill: none; }
+.tbtn:active { transform: scale(0.92); }
+
+.tbtn-play {
+  width: 4.6rem;
+  height: 4.6rem;
+  color: var(--ink);
+  background: var(--ember);
+  border-color: transparent;
+  box-shadow: 0 0.5rem 2rem rgba(255, 178, 107, 0.22);
+}
+
+.tbtn-play svg { width: 2rem; height: 2rem; fill: currentColor; }
+.tbtn-play:active { background: var(--ember-hot); }
+
+.transport.is-off { opacity: 0.32; pointer-events: none; }
+
+/* ------------------------------------------------------------------- utils */
+
+.utils {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+
+.ubtn {
+  height: 3rem;
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-size: 1.15rem;
+  color: var(--bone-2);
+  background: var(--ink-2);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+
+.ubtn svg { width: 1.25rem; height: 1.25rem; }
+.ubtn:active { background: var(--ink-3); color: var(--ember); }
+
+/* ------------------------------------------------------------------- chips */
+
+.chips {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.2rem;
+  scrollbar-width: none;
+}
+
+.chips::-webkit-scrollbar { display: none; }
+
+.chip {
+  --accent: var(--ember);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem 1rem;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--bone-2);
+  background: var(--ink-2);
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.chip::before {
+  content: '';
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.chip.is-on {
+  color: var(--bone);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--ink-2));
+}
+
+.chip:active { background: var(--ink-3); }
+
+.hint {
+  margin: 0;
+  min-height: 1rem;
+  font-size: 0.62rem;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--bone-3);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(0.6rem); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Landscape: the pad is the only thing worth keeping tall. */
+@media (orientation: landscape) and (max-height: 30rem) {
+  .now, .modes, .hint { display: none; }
+  .pad, .dpad { min-height: 5rem; }
+  .tbtn-play { width: 3.6rem; height: 3.6rem; }
+}

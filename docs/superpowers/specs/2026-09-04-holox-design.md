@@ -1,0 +1,129 @@
+# holox — design
+
+**Date:** 2026-09-04
+**Status:** implemented (v0.1.0)
+
+## Problem
+
+A laptop is permanently connected to a TV. The goal is to search for and play
+films and series on that TV, driven from a phone, with a good interface on both
+screens, and room to extend later.
+
+## Decisions
+
+Reached with the user before implementation:
+
+| Decision | Choice |
+|---|---|
+| Machine | Windows laptop, dedicated to TV duty |
+| Sleep/wake | **Never sleeps.** Display sleeps only |
+| Sources | Kiosk browser tiles + a media library tile |
+| TV interface | Thin launcher shell; each source renders its own UI |
+| Phone | Full remote: trackpad, text, transport |
+| Browser | **Microsoft Edge** in kiosk mode, driven over CDP |
+| Extensions wanted | Cast from phone, *arr download automation, music |
+| Explicitly excluded | Games / native app launching |
+
+### Why never sleeping
+
+Wake-on-HDMI is the most failure-prone part of this class of system. An idle
+laptop with the display off costs roughly €15/year. Sleeping saves about €12 of
+that and buys a permanent category of "it didn't wake up" bugs. Not worth it.
+
+### Why Edge over Electron
+
+Electron ships without Widevine, so every DRM source is dead on arrival unless
+you buy into a third-party build pipeline. Edge speaks the same DevTools
+Protocol, updates itself, is already installed, and gets a better Widevine tier
+on Windows than Chrome does. No control capability is lost.
+
+### Why this is a remote control, not an aggregator
+
+Searching a site's catalogue means scraping it, which is a maintenance treadmill
+that breaks every few weeks. Instead the phone sends a query, the TV's browser
+goes to that site's own search URL, and the site renders its own results. There
+is no extractor to maintain and it works on any site.
+
+## Architecture
+
+```
+PHONE (browser)            LAPTOP
+holox-remote  <--WS-->  holox-server --CDP--> Edge --kiosk
+                          |  ws hub                tab0 launcher
+                          |  http                  tab1 library
+                          |  source registry       tab2 site
+```
+
+Four components, each independently testable:
+
+- **holox-server** — Node/TypeScript. The only stateful piece and the only thing
+  that talks to the browser.
+- **holox-tv** — the launcher. A page with no special powers; renders broadcast
+  state, so it can be developed in any browser.
+- **holox-remote** — the phone remote. Plain page, no build step.
+- **source registry** — `config/sources.json`, plus optional adapters.
+
+### Key mechanisms
+
+**One tab per source, kept warm.** Switching is `Page.bringToFront`, not a
+reload. A search overrides the warm page explicitly (`navigate: true`);
+otherwise a search on the source you are already on would silently resume the
+old page and drop the query.
+
+**Generic `<video>` probe.** Transport works on new sources with zero adapter
+code, because nearly every site drives an HTML5 video element. Adapters add
+typed search only. Evaluation walks child frames via isolated worlds, since
+players usually sit in an iframe.
+
+**Injected cursor.** CDP mouse events never move a real cursor, so the server
+paints a matching overlay into the page. Without it the trackpad moves an
+invisible pointer.
+
+**Graceful degradation, made visible.** The state broadcast carries a
+`capabilities` field. When a source cannot be searched by URL the remote's
+search box becomes "type to the screen" rather than going dark.
+
+**Positional trust.** Loopback is the TV and is trusted implicitly. LAN clients
+are phones and must present a token from the on-screen QR code.
+
+## Sections decided without review
+
+The user approved the remaining design up front and asked for implementation, so
+these were settled during the build:
+
+- **Phone UX.** Trackpad as the hero control with a D-pad toggle, since some
+  sites navigate better with arrow keys. Haptics on every press. Volume is
+  step-based with no readback, like a real remote. The scrub bar interpolates
+  locally between server frames so it glides rather than steps.
+- **Adapters.** Data-shaped rather than modules. Search resolves in order:
+  search URL, site-specific script, generic in-page search, then failure with an
+  explanation.
+- **Testing.** Unit tests for the pure logic (protocol parsing, adapter URL
+  building, pairing, config validation) plus an end-to-end smoke test that
+  pairs, drives the browser and asserts the TV actually navigated.
+
+## Bugs found during verification
+
+Recorded because each was invisible to type checking and unit tests:
+
+1. **Edge path lost its backslashes** when written, so `spawn` got a nonsense
+   path. Fixed by deriving install locations from environment variables.
+2. **Supervisor treated the spawned process exiting as a crash.** On Windows
+   msedge.exe routinely hands off to a detached process and exits 0 while the
+   browser is fine; the "restart" launched a second browser and killed the CDP
+   connection. Health is now measured by polling the DevTools endpoint.
+3. **Search on an already-open source did nothing** — the warm tab was
+   re-activated and the URL ignored. This was the most common case.
+4. **`[hidden]` did not hide anything.** `display: grid` on `.gate`, `.pad` and
+   `.dpad` overrode the UA stylesheet, so a paired phone still saw the pairing
+   screen and the D-pad toggle did nothing. Only a screenshot revealed it.
+5. **Kiosk browsers cache the UI.** Static assets now send `no-cache`, so
+   upgrading holox cannot leave a months-old browser rendering a stale UI.
+
+## Extension points
+
+- **Cast** is already the core primitive ("open this URL on the TV").
+- ***arr stack** needs no work here: point a source at the library server.
+- **Music** works as a tile today; the transport does not assume video.
+- **TV remote via HDMI-CEC** would attach as another command producer feeding
+  the same `HoloxCore.handle`.

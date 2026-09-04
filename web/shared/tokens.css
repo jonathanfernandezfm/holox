@@ -1,0 +1,127 @@
+/*
+ * Shared design tokens for both surfaces.
+ *
+ * Direction: a projection booth. Deep ink, the warm amber of a projector bulb,
+ * film grain, and a light that breathes. Everything else stays out of the way —
+ * this is furniture you look at in the dark.
+ */
+
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Chivo+Mono:wght@300;400;500&display=swap');
+
+:root {
+  /* Ink */
+  --ink:        #07080c;
+  --ink-2:      #0c0e15;
+  --ink-3:      #151926;
+  --ink-4:      #1e2333;
+
+  /* The bulb */
+  --ember:      #ffb26b;
+  --ember-hot:  #ffd0a1;
+  --ember-deep: #d9762e;
+
+  /* Warm off-white, never pure #fff — pure white glares on a TV in a dark room */
+  --bone:       #f2e9dd;
+  --bone-2:     rgba(242, 233, 221, 0.62);
+  --bone-3:     rgba(242, 233, 221, 0.34);
+  --edge:       rgba(242, 233, 221, 0.10);
+  --edge-2:     rgba(242, 233, 221, 0.18);
+
+  --ok:         #7bd88f;
+  --warn:       #ffb26b;
+  --bad:        #ff6b6b;
+
+  --display: 'Instrument Serif', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+  --mono: 'Chivo Mono', ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, monospace;
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/*
+ * The hidden attribute has to beat our own display rules. The UA stylesheet
+ * only gives [hidden] `display: none`, so any later `display: grid|flex` on the
+ * same element wins and the "hidden" panel stays on screen — which is how a
+ * paired phone ends up still staring at the pairing gate.
+ */
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--ink);
+  color: var(--bone);
+  font-family: var(--mono);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Film grain. One tiny SVG turbulence tile, scaled up and left to sit over
+   everything. Cheap, and it hides the banding that flat dark gradients get
+   on large panels. */
+.grain {
+  position: fixed;
+  inset: -50%;
+  pointer-events: none;
+  z-index: 9000;
+  opacity: 0.35;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+}
+
+/* Vignette: pulls the eye to the middle of the screen and softens the bezel. */
+.vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 8000;
+  background: radial-gradient(120% 100% at 50% 35%, transparent 40%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+/* The projector bulb. Sits behind everything and breathes very slowly — a few
+   percent of opacity, nowhere near noticeable as motion, but the screen stops
+   feeling like a dead rectangle. */
+.bulb {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(60% 45% at 50% -5%, rgba(255, 178, 107, 0.16), transparent 70%),
+    radial-gradient(90% 70% at 50% 0%, rgba(217, 118, 46, 0.07), transparent 75%);
+  animation: flicker 7s var(--ease-in-out) infinite;
+}
+
+@keyframes flicker {
+  0%, 100% { opacity: 1; }
+  45%      { opacity: 0.93; }
+  60%      { opacity: 0.97; }
+  75%      { opacity: 0.9; }
+}
+
+.mono-label {
+  font-family: var(--mono);
+  font-weight: 400;
+  font-size: 0.68rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--bone-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bulb { animation: none; }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,322 @@
+/*
+ * The idle screen. This is what the TV shows when nothing is playing, so it is
+ * the face of the whole thing — and it is looked at from three metres away,
+ * which drives every size decision below.
+ */
+
+html {
+  /* Everything scales off the viewport so it reads the same on 1080p and 4K. */
+  font-size: clamp(15px, 0.95vw, 26px);
+}
+
+body {
+  height: 100vh;
+  overflow: hidden;
+  cursor: none; /* there is no mouse on a TV; the remote paints its own cursor */
+}
+
+.stage {
+  position: relative;
+  z-index: 1;
+  height: 100vh;
+  /* Generous inset: older TVs still overscan, and edge-to-edge looks cheap. */
+  padding: 4.2vh 4.5vw;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 2vh;
+}
+
+/* ---------------------------------------------------------------- masthead */
+
+.masthead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2rem;
+  animation: rise 0.9s var(--ease) both;
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: 1.1rem;
+}
+
+.brand-mark {
+  font-family: var(--display);
+  font-size: 2.6rem;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: var(--bone);
+}
+
+/* A hairline that runs out of the wordmark like a strip of film leader. */
+.brand-rule {
+  display: block;
+  width: 7vw;
+  height: 1px;
+  background: linear-gradient(90deg, var(--ember), transparent);
+  transform: translateY(-0.35rem);
+}
+
+.masthead-right {
+  display: flex;
+  align-items: baseline;
+  gap: 1.6rem;
+}
+
+.conn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--bone-3);
+}
+
+.conn i {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: var(--bone-3);
+  box-shadow: 0 0 0 0 currentColor;
+}
+
+.conn.is-live i {
+  background: var(--ok);
+  animation: pulse 2.6s var(--ease-in-out) infinite;
+}
+
+.conn.is-down i {
+  background: var(--bad);
+}
+
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(123, 216, 143, 0.5); }
+  50%      { box-shadow: 0 0 0 0.35rem rgba(123, 216, 143, 0); }
+}
+
+.clock {
+  font-family: var(--display);
+  font-size: 2rem;
+  font-style: italic;
+  color: var(--bone-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* -------------------------------------------------------------------- rail */
+
+.main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2.2rem;
+  min-height: 0;
+}
+
+.eyebrow {
+  margin: 0;
+  text-align: center;
+  animation: rise 0.9s var(--ease) 0.1s both;
+}
+
+/* Centred while the sources fit, scrolling once they do not. "safe" keeps the
+   first tile reachable instead of clipping it off the left edge when centred
+   content overflows. */
+.rail {
+  display: flex;
+  gap: 1.6rem;
+  align-items: stretch;
+  justify-content: safe center;
+  overflow-x: auto;
+  padding: 0.6rem 0;
+  scrollbar-width: none;
+}
+
+.rail::-webkit-scrollbar { display: none; }
+
+.tile {
+  --accent: var(--ember);
+  position: relative;
+  width: clamp(170px, 15.5vw, 300px);
+  aspect-ratio: 3 / 4;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background:
+    linear-gradient(165deg, rgba(255, 255, 255, 0.05), transparent 55%),
+    var(--ink-2);
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  transition: transform 0.5s var(--ease), border-color 0.4s var(--ease);
+  animation: rise 0.9s var(--ease) both;
+  animation-delay: calc(0.16s + var(--i) * 0.07s);
+}
+
+/* The accent lives as a wash behind the card rather than as a border colour —
+   a coloured outline round every tile reads as a toy; a glow reads as light. */
+.tile::before {
+  content: '';
+  position: absolute;
+  inset: -40% -40% 40% -40%;
+  background: radial-gradient(60% 60% at 50% 100%, var(--accent), transparent 70%);
+  opacity: 0.16;
+  transition: opacity 0.5s var(--ease);
+  pointer-events: none;
+}
+
+.tile:hover,
+.tile.is-focus {
+  transform: translateY(-0.5rem);
+  border-color: var(--edge-2);
+}
+
+.tile:hover::before,
+.tile.is-focus::before {
+  opacity: 0.32;
+}
+
+.tile-glyph {
+  font-size: 3.2rem;
+  line-height: 1;
+  filter: saturate(1.1);
+}
+
+.tile-art {
+  width: 3.4rem;
+  height: 3.4rem;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.tile-foot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.tile-name {
+  font-family: var(--display);
+  font-size: 1.55rem;
+  line-height: 1.05;
+  color: var(--bone);
+}
+
+.tile-state {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.6rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--bone-3);
+}
+
+.tile-state b {
+  width: 0.3rem;
+  height: 0.3rem;
+  border-radius: 50%;
+  background: var(--accent);
+  font-weight: normal;
+}
+
+.tile.is-cold .tile-state b {
+  background: var(--bone-3);
+}
+
+.empty {
+  font-size: 0.9rem;
+  color: var(--bone-3);
+}
+
+.empty code {
+  color: var(--ember);
+  font-family: var(--mono);
+}
+
+/* ------------------------------------------------------------------ footer */
+
+.footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2rem;
+  animation: rise 0.9s var(--ease) 0.45s both;
+}
+
+.pair {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+}
+
+.qr-frame {
+  position: relative;
+  padding: 0.55rem;
+  background: var(--bone);
+  border-radius: 6px;
+  line-height: 0;
+}
+
+.qr-frame img {
+  width: clamp(84px, 6.6vw, 132px);
+  height: auto;
+  display: block;
+}
+
+/* Four corner ticks, like a registration mark on a film frame. */
+.qr-corners i {
+  position: absolute;
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 1px solid var(--ember);
+  opacity: 0.55;
+}
+
+.qr-corners i:nth-child(1) { top: -0.35rem; left: -0.35rem; border-right: 0; border-bottom: 0; }
+.qr-corners i:nth-child(2) { top: -0.35rem; right: -0.35rem; border-left: 0; border-bottom: 0; }
+.qr-corners i:nth-child(3) { bottom: -0.35rem; left: -0.35rem; border-right: 0; border-top: 0; }
+.qr-corners i:nth-child(4) { bottom: -0.35rem; right: -0.35rem; border-left: 0; border-top: 0; }
+
+.pair-copy p {
+  margin: 0 0 0.4rem;
+}
+
+.pair-url {
+  font-family: var(--display);
+  font-size: 1.5rem;
+  color: var(--bone);
+}
+
+.pair-code-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7rem;
+}
+
+.pair-code {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 1.15rem;
+  letter-spacing: 0.34em;
+  color: var(--ember);
+  text-shadow: 0 0 1.4rem rgba(255, 178, 107, 0.4);
+}
+
+.hint {
+  margin: 0;
+  max-width: 26ch;
+  text-align: right;
+  font-size: 0.7rem;
+  line-height: 1.6;
+  color: var(--bone-3);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(1.1rem); }
+  to   { opacity: 1; transform: none; }
+}

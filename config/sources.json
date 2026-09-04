@@ -1,0 +1,20 @@
+{
+  "sources": [
+    {
+      "id": "jellyfin",
+      "name": "Library",
+      "url": "http://localhost:8096",
+      "adapter": "jellyfin",
+      "color": "#00a4dc",
+      "icon": "🎬"
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "url": "https://www.youtube.com",
+      "adapter": "youtube",
+      "color": "#ff0033",
+      "icon": "📺"
+    }
+  ]
+}
