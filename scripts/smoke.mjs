@@ -23,9 +23,20 @@ function check(name, ok, detail = '') {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * The supervisor may relaunch the browser mid-run, which is correct behaviour
+ * but briefly makes DevTools unreachable. Treat that as "no targets yet"
+ * instead of crashing the whole run.
+ */
 async function targets() {
-  const res = await fetch(`http://127.0.0.1:${CDP_PORT}/json`);
-  return res.json();
+  try {
+    const res = await fetch(`http://127.0.0.1:${CDP_PORT}/json`, {
+      signal: AbortSignal.timeout(3000),
+    });
+    return res.ok ? await res.json() : [];
+  } catch {
+    return [];
+  }
 }
 
 /** Poll the browser's target list until some page URL matches. */
@@ -135,6 +146,42 @@ check('pointer movement injects a visible cursor', cursorFound);
 send({ t: 'source.home' });
 const home = await waitForUrl((url) => url.endsWith('/tv/'), 8000);
 check('source.home returns to the launcher', Boolean(home));
+
+/** Wait for a broadcast state matching a predicate. */
+async function waitForState(predicate, timeoutMs = 8000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const match = frames.filter((f) => f.t === 'state').reverse().find((f) => predicate(f.state));
+    if (match) return match.state;
+    await sleep(200);
+  }
+  return null;
+}
+
+/*
+ * Regression guard. The launcher used to render inert <article> tiles, so a tap
+ * from the remote dispatched a real click, landed on the correct tile, and did
+ * nothing whatsoever — invisible to every other test here.
+ */
+let tileTag = null;
+let opened = null;
+if (home) {
+  try {
+    const client = await CDP({ port: CDP_PORT, target: home.id });
+    const tag = await client.Runtime.evaluate({
+      expression: "document.querySelector('.tile')?.tagName ?? null",
+      returnByValue: true,
+    });
+    tileTag = tag.result.value;
+    await client.Runtime.evaluate({ expression: "document.querySelector('.tile')?.click()" });
+    await client.close();
+    opened = await waitForState((state) => state.source !== null);
+  } catch (err) {
+    console.log(`        (tile check failed: ${err.message})`);
+  }
+}
+check('launcher tiles are activatable buttons', tileTag === 'BUTTON', `got ${tileTag}`);
+check('activating a launcher tile opens that source', Boolean(opened), opened ? '' : '(state.source stayed null)');
 
 // Search goes through the adapter's URL template. Needs internet; reported
 // separately so an offline machine does not look like a broken build.

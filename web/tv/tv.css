@@ -138,6 +138,13 @@ body {
 
 .tile {
   --accent: var(--ember);
+  /* It is a <button>, so the UA styles have to be undone explicitly. */
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: none;
   position: relative;
   width: clamp(170px, 15.5vw, 300px);
   aspect-ratio: 3 / 4;
@@ -169,14 +176,32 @@ body {
 }
 
 .tile:hover,
+.tile:focus,
 .tile.is-focus {
   transform: translateY(-0.5rem);
   border-color: var(--edge-2);
 }
 
 .tile:hover::before,
+.tile:focus::before,
 .tile.is-focus::before {
   opacity: 0.32;
+}
+
+/*
+ * The ring is driven by .is-focus, which the launcher sets itself, with :focus
+ * as a fallback. Neither browser selector is reliable here: :focus needs the
+ * document to be focused, and :focus-visible ignores programmatic focus — so a
+ * TV navigated only by remote could end up showing no ring at all.
+ */
+.tile:focus,
+.tile.is-focus {
+  outline: 2px solid var(--ember);
+  outline-offset: 3px;
+}
+
+.tile:active {
+  transform: translateY(-0.2rem) scale(0.985);
 }
 
 .tile-glyph {
@@ -200,6 +225,7 @@ body {
 }
 
 .tile-name {
+  display: block;
   font-family: var(--display);
   font-size: 1.55rem;
   line-height: 1.05;

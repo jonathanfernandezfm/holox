@@ -120,6 +120,34 @@ Recorded because each was invisible to type checking and unit tests:
 5. **Kiosk browsers cache the UI.** Static assets now send `no-cache`, so
    upgrading holox cannot leave a months-old browser rendering a stale UI.
 
+## Bugs found after first use
+
+Reported as "tap to click does not work" and "the Library does not load".
+
+6. **Launcher tiles were inert.** They rendered as `<article>` elements with no
+   activation behaviour. Instrumenting the page proved the input path was fine —
+   a tap dispatched `mousedown`/`mouseup`/`click`, and the click landed on the
+   correct tile — there was simply nothing listening. Tiles are now `<button>`s
+   that open their source, with arrow-key navigation so the remote's D-pad mode
+   works here too. The lesson: "click does not work" was not a click bug.
+
+7. **A dead source explained nothing.** Nothing was running on port 8096, so the
+   TV showed the browser's own error page and the phone said nothing at all. The
+   error page is now detected structurally, via the `main-frame-error` element
+   and its error code rather than its heading, which is localised. The phone now
+   reports which source failed and where it was expected.
+
+8. **Navigation commands could overlap.** `activeId` only updates once a tab has
+   been created and attached, so a command arriving in that window acted on the
+   previous source — opening YouTube and immediately searching sent the query to
+   Jellyfin. Navigation commands are now serialised; pointer, key and media
+   commands stay unqueued so the cursor never stalls behind a page load.
+
+9. **The focus ring could never appear.** `:focus` does not match unless the
+   document itself is focused, and `:focus-visible` ignores programmatic focus —
+   between them, a TV navigated only by remote showed no focus indicator at all.
+   The launcher now sets an explicit class, with the pseudo-classes as fallback.
+
 ## Extension points
 
 - **Cast** is already the core primitive ("open this URL on the TV").

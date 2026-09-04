@@ -28,6 +28,16 @@ const POLL_INTERVAL_MS = 500;
 /** Relative jump used by the remote's skip buttons. */
 const SKIP_SECONDS = 15;
 
+/** Commands that change which tab is active, and so must not overlap. */
+const NAVIGATION_COMMANDS: ReadonlySet<Command['t']> = new Set([
+  'source.open',
+  'source.home',
+  'nav.back',
+  'nav.reload',
+  'cast.url',
+  'search',
+]);
+
 type Listener = (state: HoloxState) => void;
 
 export class HoloxCore {
@@ -37,6 +47,7 @@ export class HoloxCore {
   private hint: string | null = null;
   private hasVideo = false;
   private poller: NodeJS.Timeout | null = null;
+  private navQueue: Promise<unknown> = Promise.resolve();
 
   constructor(
     private readonly bridge: BrowserBridge,
@@ -104,6 +115,21 @@ export class HoloxCore {
       this.playback = next;
       this.broadcast();
     }
+
+    // A source that will not load otherwise just shows the browser's own error
+    // page on the TV and says nothing on the phone. Only checked when there is
+    // no video, so a playing source costs nothing extra.
+    if (!this.hasVideo) {
+      const error = await this.probe.readLoadError();
+      if (error) {
+        const source = this.findSource(active);
+        this.setHint(
+          source
+            ? `${source.name} is not responding (${error}). Check that it is running at ${source.url}`
+            : `this page did not load (${error})`,
+        );
+      }
+    }
   }
 
   private findSource(id: string): SourceConfig | undefined {
@@ -153,7 +179,28 @@ export class HoloxCore {
     };
   }
 
+  /**
+   * Navigation commands are serialised against each other. Each one changes
+   * which tab is active, and `activeId` only updates once the tab has been
+   * created and attached — so an overlapping command lands on the previous
+   * source. Tapping a tile and immediately searching used to search the wrong
+   * site because of this.
+   *
+   * Pointer, key and media commands stay unqueued: they are high frequency and
+   * must not stall behind a page load.
+   */
   async handle(command: Command): Promise<void> {
+    if (!NAVIGATION_COMMANDS.has(command.t)) return this.dispatch(command);
+
+    const next = this.navQueue.then(
+      () => this.dispatch(command),
+      () => this.dispatch(command),
+    );
+    this.navQueue = next.catch(() => undefined);
+    return next;
+  }
+
+  private async dispatch(command: Command): Promise<void> {
     switch (command.t) {
       case 'pointer.move':
         await this.input.move(command.dx, command.dy);

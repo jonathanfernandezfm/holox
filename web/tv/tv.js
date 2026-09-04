@@ -45,10 +45,14 @@ function renderSources(sources) {
   els.eyebrow.hidden = sources.length === 0;
 
   sources.forEach((source, index) => {
-    const tile = document.createElement('article');
+    // A button, not a div: the remote's cursor clicks it, Enter activates it,
+    // and it is focusable for D-pad navigation — all without extra code.
+    const tile = document.createElement('button');
+    tile.type = 'button';
     tile.className = `tile${source.warm ? '' : ' is-cold'}`;
     tile.style.setProperty('--accent', source.color);
     tile.style.setProperty('--i', String(index));
+    tile.addEventListener('click', () => send({ t: 'source.open', id: source.id }));
 
     const glyph = isArtwork(source.icon)
       ? Object.assign(document.createElement('img'), { className: 'tile-art', src: source.icon, alt: '' })
@@ -57,11 +61,12 @@ function renderSources(sources) {
     const foot = document.createElement('div');
     foot.className = 'tile-foot';
 
-    const name = document.createElement('h2');
+    // Spans, not h2/p: a button may only contain phrasing content.
+    const name = document.createElement('span');
     name.className = 'tile-name';
     name.textContent = source.name;
 
-    const state = document.createElement('p');
+    const state = document.createElement('span');
     state.className = 'tile-state';
     state.innerHTML = '<b></b>';
     state.append(source.warm ? 'ready' : 'idle');
@@ -70,6 +75,39 @@ function renderSources(sources) {
     tile.append(glyph, foot);
     els.rail.append(tile);
   });
+}
+
+/*
+ * Arrow keys walk the rail so the remote's D-pad mode is useful here. Enter
+ * needs no handling: a focused button activates itself.
+ */
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+
+  const tiles = Array.from(els.rail.querySelectorAll('.tile'));
+  if (tiles.length === 0) return;
+  event.preventDefault();
+
+  const current = tiles.indexOf(document.activeElement);
+  if (current === -1) {
+    focusTile(tiles[0]);
+    return;
+  }
+  const step = event.key === 'ArrowRight' ? 1 : -1;
+  focusTile(tiles[Math.min(Math.max(current + step, 0), tiles.length - 1)]);
+});
+
+/*
+ * Real DOM focus so Enter activates the button, plus an explicit class for the
+ * visuals. `:focus` alone is not enough: it does not match unless the document
+ * itself is focused, and `:focus-visible` ignores programmatic focus entirely —
+ * between them the ring can silently never appear on the one device that needs
+ * it, a TV with no pointer.
+ */
+function focusTile(tile) {
+  for (const other of els.rail.querySelectorAll('.tile')) other.classList.remove('is-focus');
+  tile.classList.add('is-focus');
+  tile.focus();
 }
 
 function renderConnection(state) {
@@ -88,6 +126,11 @@ function apply(state) {
 
 let socket = null;
 let retry = 500;
+
+/** The launcher runs on loopback, so it may issue commands like any remote. */
+function send(message) {
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+}
 
 function connect() {
   socket = new WebSocket(`ws://${location.host}/ws`);

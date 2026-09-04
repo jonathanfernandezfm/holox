@@ -82,6 +82,21 @@ export class PlaybackProbe {
     return ok === true;
   }
 
+  /**
+   * Detects Chromium's network error page and returns its error code.
+   *
+   * Matched structurally, on the `main-frame-error` element and the error code:
+   * the visible heading is localised, so matching text would only work in one
+   * language. Checked on the main frame only, since that is where a failed
+   * navigation lands.
+   */
+  async readLoadError(): Promise<string | null> {
+    return this.bridge.evaluate<string | null>(`(() => {
+      if (!document.getElementById('main-frame-error')) return null;
+      return document.querySelector('.error-code')?.textContent?.trim() || 'load failed';
+    })()`);
+  }
+
   /** True when a usable video exists, which is what gates transport in the UI. */
   async hasVideo(): Promise<boolean> {
     const found = await this.bridge.evaluateInFrames<boolean>(withVideo('return true;'));
