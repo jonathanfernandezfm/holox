@@ -43,6 +43,8 @@ function renderSources(sources) {
   els.rail.replaceChildren();
   els.empty.hidden = sources.length > 0;
   els.eyebrow.hidden = sources.length === 0;
+  // Drives the tile width, so the set fits however many sources are configured.
+  els.rail.style.setProperty('--tiles', String(Math.max(sources.length, 1)));
 
   sources.forEach((source, index) => {
     // A button, not a div: the remote's cursor clicks it, Enter activates it,

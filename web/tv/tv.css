@@ -157,9 +157,17 @@ body {
   position: relative;
   /* Hold size instead of squeezing once the rail has to scroll. */
   flex: none;
-  /* Sized so six tiles fit a 1080p screen without scrolling, which is the
-     point of a launcher. Past that the rail scrolls. */
-  width: clamp(150px, 13vw, 250px);
+  /*
+   * Width derives from how many sources there are, so the whole set fits on
+   * screen without anyone re-tuning a magic number after adding a tile. The
+   * percentage resolves against the rail, which is itself constrained to the
+   * stage. Below the 140px floor the rail scrolls instead of shrinking further.
+   */
+  width: clamp(
+    140px,
+    min(13vw, calc((100% - (var(--tiles, 6) - 1) * 1.6rem) / var(--tiles, 6))),
+    250px
+  );
   aspect-ratio: 3 / 4;
   border: 1px solid var(--edge);
   border-radius: 14px;

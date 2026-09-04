@@ -39,6 +39,10 @@ export const ADAPTERS: Record<string, Adapter> = {
     id: 'netflix',
     searchUrl: 'https://www.netflix.com/search?q={q}',
   },
+  primevideo: {
+    id: 'primevideo',
+    searchUrl: 'https://www.primevideo.com/search?phrase={q}',
+  },
   rtve: {
     id: 'rtve',
     searchUrl: 'https://www.rtve.es/play/buscador/?q={q}',

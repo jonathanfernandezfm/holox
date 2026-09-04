@@ -16,6 +16,22 @@
       "icon": "🍿"
     },
     {
+      "id": "netflix",
+      "name": "Netflix",
+      "url": "https://www.netflix.com/browse",
+      "adapter": "netflix",
+      "color": "#e50914",
+      "icon": "🎞"
+    },
+    {
+      "id": "prime",
+      "name": "Prime Video",
+      "url": "https://www.primevideo.com",
+      "adapter": "primevideo",
+      "color": "#00a8e1",
+      "icon": "🎦"
+    },
+    {
       "id": "rtve",
       "name": "RTVE Play",
       "url": "https://www.rtve.es/play/",
