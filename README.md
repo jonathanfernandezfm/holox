@@ -14,7 +14,7 @@ here breaks when a site changes its markup.
 ## What it does
 
 - **Launcher on the TV.** Sources as tiles, clock, pairing QR code.
-- **Phone remote.** Trackpad with a visible cursor, D-pad, text entry, play /
+- **Phone remote.** Trackpad with a visible cursor, D-pad, keyboard, play /
   pause / seek, system volume, fullscreen.
 - **Warm tabs.** Each source keeps its own tab, so switching back to your
   library lands where you left off instead of reloading.
@@ -45,12 +45,46 @@ To run without taking over the screen while you are working on it:
 HOLOX_KIOSK=0 npm run dev
 ```
 
+### On a second machine
+
+Nothing machine-specific is in the repo, by design. A fresh clone needs
+`npm install` and nothing else, but two things do not travel and have to be
+redone once:
+
+- **Paired phones.** Tokens live in `.holox/`, which is ignored. Pair again from
+  the QR code on the new machine's TV screen.
+- **Signed-in sources.** Netflix, Prime and Jellyfin sessions live in holox's own
+  Edge profile under `.holox/edge-profile`, also ignored — it holds cookies, so
+  it must never be committed. Sign in once on the new machine (for Jellyfin,
+  `npm run signin:jellyfin`); the profile keeps it from then on.
+
+`config/sources.json` **is** committed, so the tile list comes across. If a source
+points at `localhost` — the Jellyfin tile does — that machine needs its own
+Jellyfin, or the URL changed to point at the one you already have.
+
+## Keyboard
+
+The keyboard button in the remote's utility row opens a text field on the phone
+and mirrors it into whatever is focused on the TV — Netflix's search box, a
+login form, a subtitle search. Point at the box with the trackpad, tap it, then
+open the keyboard.
+
+It sends the difference on every keystroke rather than the whole string on
+submit, so sites that filter as you type keep doing so: Netflix narrows its grid
+letter by letter exactly as it would at the laptop. **Enter** submits, **clear**
+empties the field (press it on an empty field to wipe text that was already
+there), and **esc** and **tab** are there because phone keyboards have neither.
+
+This is separate from the search bar above the trackpad. Search takes the whole
+query and goes to the site's own search URL; the keyboard types into the page
+you are already looking at.
+
 ## Adding sources
 
-The launcher currently carries six tiles: **Library** (Jellyfin), **Cine**,
-**RTVE Play**, **Pluto TV**, **Archive** (public-domain films) and **YouTube**.
-Six is what fits a 1080p screen without scrolling; beyond that the rail scrolls
-and D-pad navigation follows the focused tile.
+The launcher currently carries five tiles: **Library** (Jellyfin), **Cine**,
+**Netflix**, **Prime Video** and **YouTube**. Six is what fits a 1080p screen
+without scrolling; beyond that the rail scrolls and D-pad navigation follows the
+focused tile.
 
 Edit `config/sources.json` to change them. A source is a name and a URL:
 

@@ -38,6 +38,14 @@ const NAVIGATION_COMMANDS: ReadonlySet<Command['t']> = new Set([
   'search',
 ]);
 
+/**
+ * Commands whose effect depends on the order they land in. The phone's keyboard
+ * mirrors a field by sending backspaces and then the replacement text; run
+ * concurrently, the insert can reach the page before the deletions do and the
+ * search box ends up holding the two interleaved.
+ */
+const TEXT_COMMANDS: ReadonlySet<Command['t']> = new Set(['key', 'text']);
+
 type Listener = (state: HoloxState) => void;
 
 export class HoloxCore {
@@ -48,6 +56,7 @@ export class HoloxCore {
   private hasVideo = false;
   private poller: NodeJS.Timeout | null = null;
   private navQueue: Promise<unknown> = Promise.resolve();
+  private textQueue: Promise<unknown> = Promise.resolve();
 
   constructor(
     private readonly bridge: BrowserBridge,
@@ -180,23 +189,32 @@ export class HoloxCore {
   }
 
   /**
-   * Navigation commands are serialised against each other. Each one changes
-   * which tab is active, and `activeId` only updates once the tab has been
-   * created and attached — so an overlapping command lands on the previous
-   * source. Tapping a tile and immediately searching used to search the wrong
-   * site because of this.
+   * Two independent queues, because two kinds of command care about order.
    *
-   * Pointer, key and media commands stay unqueued: they are high frequency and
-   * must not stall behind a page load.
+   * Navigation: each one changes which tab is active, and `activeId` only
+   * updates once the tab has been created and attached — so an overlapping
+   * command lands on the previous source. Tapping a tile and immediately
+   * searching used to search the wrong site because of this.
+   *
+   * Text entry: keystrokes have to reach the page in the order they were typed.
+   *
+   * They are separate so a burst of typing does not stall behind a page load,
+   * and neither one holds up the pointer or the media controls, which are high
+   * frequency and order-independent.
    */
   async handle(command: Command): Promise<void> {
-    if (!NAVIGATION_COMMANDS.has(command.t)) return this.dispatch(command);
+    if (NAVIGATION_COMMANDS.has(command.t)) return this.enqueue('navQueue', command);
+    if (TEXT_COMMANDS.has(command.t)) return this.enqueue('textQueue', command);
+    return this.dispatch(command);
+  }
 
-    const next = this.navQueue.then(
+  private enqueue(queue: 'navQueue' | 'textQueue', command: Command): Promise<void> {
+    // Both arms run the command: one failure must not wedge the queue shut.
+    const next = this[queue].then(
       () => this.dispatch(command),
       () => this.dispatch(command),
     );
-    this.navQueue = next.catch(() => undefined);
+    this[queue] = next.catch(() => undefined);
     return next;
   }
 
@@ -215,7 +233,7 @@ export class HoloxCore {
         await this.input.scroll(command.dy);
         return;
       case 'key':
-        await this.input.key(command.key);
+        await this.input.key(command.key, command.repeat ?? 1);
         return;
       case 'text':
         await this.input.text(command.value);

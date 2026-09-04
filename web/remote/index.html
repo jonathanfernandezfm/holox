@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="remote.css">
 </head>
 <body>
+  <div class="backdrop" aria-hidden="true"></div>
   <div class="bulb"></div>
 
   <!-- Pairing gate. Shown until this phone holds a token. -->
@@ -31,8 +32,13 @@
     </div>
   </section>
 
-  <!-- Remote proper. -->
-  <main class="app" id="app" hidden>
+  <!--
+    Remote proper. One DOM, two layouts: `data-context` is browse or watch and
+    the stylesheet reorders and resizes everything off it. `data-video` says
+    whether there is anything to control, `data-stage` whether the pad is
+    expanded over the video controls.
+  -->
+  <main class="app" id="app" data-context="browse" data-video="no" data-stage="collapsed" hidden>
     <header class="bar">
       <button class="icon-button" id="btnHome" aria-label="Launcher">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>
@@ -46,38 +52,72 @@
       </button>
     </header>
 
+    <!-- Watch only. Draggable: the protocol takes an absolute seek target. -->
     <section class="now" id="now" hidden>
-      <p class="now-title" id="nowTitle"></p>
-      <div class="scrub" id="scrub">
-        <div class="scrub-track"><div class="scrub-fill" id="scrubFill"></div></div>
+      <div class="scrub" id="scrub" role="slider" aria-label="Seek"
+           aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+        <div class="scrub-track">
+          <div class="scrub-fill" id="scrubFill"></div>
+          <div class="scrub-knob" id="scrubKnob"></div>
+        </div>
         <div class="scrub-times"><span id="tNow">0:00</span><span id="tEnd">0:00</span></div>
       </div>
     </section>
 
+    <!-- Browse only. -->
     <form class="search" id="searchForm">
       <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <input id="searchInput" class="search-input" type="search" placeholder="Search films and series"
              enterkeyhint="search" autocomplete="off" aria-label="Search">
     </form>
 
-    <div class="modes" role="tablist" aria-label="Input mode">
-      <button class="mode is-on" id="modePad" role="tab" aria-selected="true">Trackpad</button>
-      <button class="mode" id="modeDpad" role="tab" aria-selected="false">D-pad</button>
-    </div>
+    <!-- The pad and the D-pad share one stage, so only one is ever mounted tall. -->
+    <section class="stage" id="stage">
+      <section class="pad" id="pad"
+               aria-label="Trackpad. Drag to move, tap to click, hold or two-finger tap to right click, two fingers to scroll.">
+        <span class="pad-hint" id="padHint">drag &nbsp;·&nbsp; tap click &nbsp;·&nbsp; hold or 2 fingers = right click</span>
+        <span class="ripple" id="ripple" aria-hidden="true"></span>
+      </section>
 
-    <!-- Trackpad -->
-    <section class="pad" id="pad" aria-label="Trackpad. Drag to move, tap to click, two fingers to scroll.">
-      <span class="pad-hint" id="padHint">drag &nbsp;·&nbsp; tap to click &nbsp;·&nbsp; two fingers to scroll</span>
-      <span class="ripple" id="ripple" aria-hidden="true"></span>
-    </section>
+      <section class="dpad" id="dpad" hidden aria-label="Directional pad">
+        <button class="dkey dkey-up"    data-key="ArrowUp"    aria-label="Up"></button>
+        <button class="dkey dkey-left"  data-key="ArrowLeft"  aria-label="Left"></button>
+        <button class="dkey dkey-ok"    data-key="Enter"      aria-label="Select">OK</button>
+        <button class="dkey dkey-right" data-key="ArrowRight" aria-label="Right"></button>
+        <button class="dkey dkey-down"  data-key="ArrowDown"  aria-label="Down"></button>
+      </section>
 
-    <!-- D-pad -->
-    <section class="dpad" id="dpad" hidden aria-label="Directional pad">
-      <button class="dkey dkey-up"    data-key="ArrowUp"    aria-label="Up"></button>
-      <button class="dkey dkey-left"  data-key="ArrowLeft"  aria-label="Left"></button>
-      <button class="dkey dkey-ok"    data-key="Enter"      aria-label="Select">OK</button>
-      <button class="dkey dkey-right" data-key="ArrowRight" aria-label="Right"></button>
-      <button class="dkey dkey-down"  data-key="ArrowDown"  aria-label="Down"></button>
+      <!--
+        Pin the layout by hand. Only useful while something is playing, so it
+        is hidden otherwise; the pin lapses when the video goes away.
+      -->
+      <button class="ctx-btn" id="btnCtx" aria-label="Switch layout">watch</button>
+
+      <!-- Input switch rides on the stage itself: no row of its own to pay for. -->
+      <div class="pill" role="tablist" aria-label="Input mode">
+        <button class="pill-btn is-on" id="modePad" role="tab" aria-selected="true" aria-label="Trackpad">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>
+        </button>
+        <button class="pill-btn" id="modeDpad" role="tab" aria-selected="false" aria-label="D-pad">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+
+      <!--
+        Volume, floated over the pad rather than parked in a row of its own. It
+        is summoned from the utils row and fades out again a few seconds after
+        the last press, so the pad gets the space back.
+      -->
+      <div class="vol" id="vol" hidden>
+        <button class="vol-btn" id="btnVolDown" aria-label="Volume down">–</button>
+        <button class="vol-btn" id="btnMute" aria-label="Mute">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+        <button class="vol-btn" id="btnVolUp" aria-label="Volume up">+</button>
+      </div>
+
+      <!-- Watch only: grow the strip back to a full pad without leaving Watch. -->
+      <button class="stage-handle" id="stageHandle" aria-label="Expand trackpad" aria-expanded="false"></button>
     </section>
 
     <section class="transport" id="transport">
@@ -101,20 +141,51 @@
     </section>
 
     <section class="utils">
-      <button class="ubtn" id="btnVolDown" aria-label="Volume down">–</button>
-      <button class="ubtn" id="btnMute" aria-label="Mute">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <button class="ubtn" id="btnKeyboard" aria-label="Keyboard" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.2" y="6" width="19.6" height="12" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6 9.6h.01M9.3 9.6h.01M12.6 9.6h.01M15.9 9.6h.01M19.2 9.6h.01M6 12.8h.01M9.3 12.8h.01M12.6 12.8h.01M15.9 12.8h.01M19.2 12.8h.01M8.4 15.8h7.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
       </button>
-      <button class="ubtn" id="btnVolUp" aria-label="Volume up">+</button>
+      <button class="ubtn" id="btnVolume" aria-label="Volume" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.4 8.6a4.8 4.8 0 0 1 0 6.8M19.2 5.8a8.8 8.8 0 0 1 0 12.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      </button>
       <button class="ubtn" id="btnFull" aria-label="Fullscreen">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
+      <button class="ubtn ubtn-cc" id="btnCc" aria-label="Subtitles">CC</button>
     </section>
 
     <p class="hint" id="hint"></p>
 
     <nav class="chips" id="chips" aria-label="Sources"></nav>
   </main>
+
+  <!--
+    Keyboard. A plain field on the phone, mirrored keystroke by keystroke into
+    whatever is focused on the TV, so a site that filters as you type does. It
+    lives outside .app because it layers over the whole remote, and it rides
+    above the phone's own keyboard via the visual viewport.
+  -->
+  <section class="kb" id="kb" hidden>
+    <div class="kb-scrim" id="kbScrim"></div>
+    <div class="kb-sheet" role="dialog" aria-modal="true" aria-label="Keyboard">
+      <div class="kb-head">
+        <span class="kb-title" id="kbTitle">typing to the screen</span>
+        <button type="button" class="kb-done" id="kbClose">done</button>
+      </div>
+      <form class="kb-field" id="kbForm">
+        <input id="kbInput" class="kb-input" type="text" maxlength="200"
+               enterkeyhint="go" autocomplete="off" autocorrect="off"
+               autocapitalize="none" spellcheck="false"
+               placeholder="type here" aria-label="Text to send to the TV">
+      </form>
+      <p class="kb-note">goes to whatever is focused on the TV — tap a search box first</p>
+      <div class="kb-keys" id="kbKeys">
+        <button type="button" class="kb-key" data-kb="escape">esc</button>
+        <button type="button" class="kb-key" data-kb="tab">tab</button>
+        <button type="button" class="kb-key" data-kb="clear">clear</button>
+        <button type="button" class="kb-key kb-key-go" data-kb="enter">enter</button>
+      </div>
+    </div>
+  </section>
 
   <div class="grain"></div>
 

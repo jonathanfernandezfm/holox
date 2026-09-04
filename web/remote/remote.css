@@ -4,6 +4,13 @@
  * Held in one hand, in a dark room, usually without looking at it. That drives
  * everything: large targets, no bright surfaces, controls in the same place
  * every time, and haptics so a press confirms itself without a glance.
+ *
+ * There is one DOM and two layouts. `data-context` on .app selects between
+ * them and every block is placed with `order`, so switching costs one attribute
+ * write and no reflow of the DOM itself:
+ *
+ *   browse — the trackpad is the hero and takes every spare pixel
+ *   watch  — scrub and transport take the top, the pad becomes a strip
  */
 
 html {
@@ -19,8 +26,35 @@ body {
   -webkit-user-select: none;
 }
 
+/* --------------------------------------------------------------- backdrop */
+
+/*
+ * The same photograph the TV carries, buried deeper still: a phone is held at
+ * arm's length rather than viewed across a room, and the trackpad needs its
+ * edges to stay the highest-contrast thing on screen.
+ */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(
+      to bottom,
+      rgba(7, 8, 12, 0.80) 0%,
+      rgba(7, 8, 12, 0.88) 50%,
+      rgba(7, 8, 12, 0.97) 100%
+    ),
+    url('/shared/bg/winter.jpg');
+  background-size: cover;
+  background-position: center 25%;
+  filter: saturate(0.45);
+}
+
 /* --------------------------------------------------------------- pair gate */
 
+/* Transparent, not ink: the gate is the first thing a new phone sees, so it is
+   the one screen where the photograph is worth letting through. */
 .gate {
   position: fixed;
   inset: 0;
@@ -28,7 +62,7 @@ body {
   display: grid;
   place-items: center;
   padding: 2rem;
-  background: var(--ink);
+  background: transparent;
 }
 
 .gate-inner {
@@ -114,14 +148,36 @@ body {
   z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 0.7rem;
-  min-height: 100dvh;
+  gap: 0.6rem;
+  height: 100dvh;
   padding:
-    calc(env(safe-area-inset-top) + 0.7rem)
+    calc(env(safe-area-inset-top) + 0.6rem)
     calc(env(safe-area-inset-right) + 0.9rem)
-    calc(env(safe-area-inset-bottom) + 0.7rem)
+    calc(env(safe-area-inset-bottom) + 0.6rem)
     calc(env(safe-area-inset-left) + 0.9rem);
 }
+
+/* Browse: search, then all the room to the pad, then the small stuff. */
+.bar       { order: 1; }
+.search    { order: 2; }
+.stage     { order: 3; }
+.utils     { order: 4; }
+.transport { order: 5; }
+.hint      { order: 6; }
+.chips     { order: 7; }
+
+/* Watch: the video controls come first and the pad drops to the bottom. */
+.app[data-context='watch'] .now       { order: 2; }
+.app[data-context='watch'] .transport { order: 3; }
+.app[data-context='watch'] .utils     { order: 4; }
+.app[data-context='watch'] .stage     { order: 5; }
+
+.app[data-context='watch'] .search,
+.app[data-context='watch'] .hint,
+.app[data-context='watch'] .chips { display: none; }
+
+/* Nothing playing anywhere: transport and subtitles have nothing to act on. */
+.app[data-video='no'] .transport { display: none; }
 
 .bar {
   display: flex;
@@ -144,6 +200,13 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* In Watch the bar carries the title, which is prose, not a source name. */
+.app[data-context='watch'] .bar-source {
+  font-family: inherit;
+  font-size: 0.92rem;
+  letter-spacing: 0.01em;
 }
 
 .bar-conn {
@@ -175,45 +238,58 @@ body {
 /* ------------------------------------------------------------ now playing */
 
 .now {
-  padding: 0.85rem 1rem;
-  background: var(--ink-2);
-  border: 1px solid var(--edge);
-  border-radius: 14px;
+  padding: 0.35rem 0.35rem 0.5rem;
   animation: rise 0.4s var(--ease) both;
 }
 
-.now-title {
-  margin: 0 0 0.6rem;
-  font-size: 0.78rem;
-  color: var(--bone-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* Vertical padding buys a thumb-sized hit area around a thin track. */
+.scrub {
+  padding: 0.75rem 0 0.15rem;
+  touch-action: none;
+  outline: none;
 }
 
 .scrub[hidden] { display: none; }
 
 .scrub-track {
-  height: 0.3rem;
+  position: relative;
+  height: 0.5rem;
   border-radius: 999px;
   background: var(--ink-4);
-  overflow: hidden;
 }
 
 .scrub-fill {
   height: 100%;
-  width: 0%;
+  width: calc(var(--p, 0) * 100%);
   border-radius: 999px;
   background: linear-gradient(90deg, var(--ember-deep), var(--ember));
   /* Matches the 500ms server poll so the bar glides instead of stepping. */
   transition: width 0.5s linear;
 }
 
+.scrub-knob {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--p, 0) * 100%);
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: -0.525rem 0 0 -0.525rem;
+  border-radius: 50%;
+  background: var(--bone);
+  box-shadow: 0 0.15rem 0.5rem rgba(0, 0, 0, 0.5);
+  transition: left 0.5s linear, transform 0.18s var(--ease);
+}
+
+/* While dragging, the knob follows the finger with no smoothing lag. */
+.scrub.is-seeking .scrub-fill,
+.scrub.is-seeking .scrub-knob { transition: none; }
+.scrub.is-seeking .scrub-knob { transform: scale(1.35); }
+
 .scrub-times {
   display: flex;
   justify-content: space-between;
-  margin-top: 0.4rem;
-  font-size: 0.6rem;
+  margin-top: 0.5rem;
+  font-size: 0.68rem;
   font-variant-numeric: tabular-nums;
   color: var(--bone-3);
 }
@@ -237,7 +313,7 @@ body {
 
 .search-input {
   width: 100%;
-  padding: 0.95rem 1rem 0.95rem 2.6rem;
+  padding: 0.9rem 1rem 0.9rem 2.6rem;
   font-family: var(--mono);
   font-size: 0.86rem;
   color: var(--bone);
@@ -253,32 +329,122 @@ body {
 .search-input:disabled { opacity: 0.4; }
 .search-input::-webkit-search-cancel-button { -webkit-appearance: none; }
 
-/* ------------------------------------------------------------------- modes */
+/* ------------------------------------------------------------------- stage */
 
-.modes {
+/*
+ * Holds whichever input surface is active. In Browse it takes every pixel the
+ * other blocks do not need; in Watch it collapses to a strip that still works
+ * as a pad, and the handle grows it back without leaving Watch.
+ */
+.stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 18rem;
   display: flex;
-  gap: 0.35rem;
-  padding: 0.25rem;
-  background: var(--ink-2);
-  border: 1px solid var(--edge);
-  border-radius: 12px;
 }
 
-.mode {
-  flex: 1;
-  padding: 0.6rem;
+/*
+ * Watching, the spare height is split rather than handed to one block: two
+ * parts to the pad, one to the transport. Giving it all to the transport left
+ * the play button marooned in a third of a blank screen; giving it all to the
+ * pad made Watch indistinguishable from Browse.
+ */
+.app[data-context='watch'] .stage {
+  flex: 2 1 0;
+  min-height: 11rem;
+}
+
+.app[data-context='watch'] .transport {
+  flex: 1 1 0;
+  min-height: 7rem;
+}
+
+/* Expanded, the pad takes everything the controls do not need. */
+.app[data-context='watch'][data-stage='expanded'] .stage { flex: 6 1 0; }
+.app[data-context='watch'][data-stage='expanded'] .transport { flex: none; min-height: 0; }
+
+.stage-handle {
+  position: absolute;
+  left: 50%;
+  top: -0.15rem;
+  z-index: 3;
+  width: 4.5rem;
+  height: 1.5rem;
+  margin-left: -2.25rem;
+  padding: 0;
+  background: none;
+  border: 0;
+  display: none;
+}
+
+.app[data-context='watch'] .stage-handle { display: block; }
+
+.stage-handle::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 2.4rem;
+  height: 0.25rem;
+  border-radius: 999px;
+  background: var(--bone-3);
+  transition: background 0.25s var(--ease);
+}
+
+.stage-handle:active::before { background: var(--ember); }
+
+/* Layout pin, opposite the input switch. Nothing to pin without a video. */
+.ctx-btn {
+  position: absolute;
+  top: 0.55rem;
+  left: 0.55rem;
+  z-index: 3;
+  height: 2.3rem;
+  padding: 0 0.95rem;
   font-family: var(--mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.16em;
+  font-size: 0.58rem;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
+  color: var(--bone-3);
+  background: color-mix(in srgb, var(--ink) 62%, transparent);
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+}
+
+.ctx-btn:active { color: var(--ember); border-color: var(--ember-deep); }
+.app[data-video='no'] .ctx-btn { display: none; }
+
+/* Input switch, floated on the stage so it costs no row of its own. */
+.pill {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  z-index: 3;
+  display: flex;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  background: color-mix(in srgb, var(--ink) 62%, transparent);
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+}
+
+.pill-btn {
+  width: 2.3rem;
+  height: 2.3rem;
+  display: grid;
+  place-items: center;
   color: var(--bone-3);
   background: transparent;
   border: 0;
-  border-radius: 9px;
-  transition: background 0.3s var(--ease), color 0.3s var(--ease);
+  border-radius: 999px;
+  transition: background 0.25s var(--ease), color 0.25s var(--ease);
 }
 
-.mode.is-on {
+.pill-btn svg { width: 1.15rem; height: 1.15rem; }
+
+.pill-btn.is-on {
   color: var(--ink);
   background: var(--ember);
 }
@@ -288,7 +454,6 @@ body {
 .pad {
   position: relative;
   flex: 1;
-  min-height: 9rem;
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -302,11 +467,15 @@ body {
   transition: border-color 0.25s var(--ease);
 }
 
+.pad[hidden] { display: none; }
 .pad.is-active { border-color: var(--ember-deep); }
 
 .pad-hint {
+  max-width: 15rem;
   font-size: 0.58rem;
-  letter-spacing: 0.14em;
+  line-height: 1.6;
+  letter-spacing: 0.12em;
+  text-align: center;
   text-transform: uppercase;
   color: var(--bone-3);
   transition: opacity 0.3s var(--ease);
@@ -314,6 +483,8 @@ body {
 }
 
 .pad.is-active .pad-hint { opacity: 0; }
+/* Once you have used the gestures the hint is noise, so it stops appearing. */
+.pad.is-learned .pad-hint { display: none; }
 
 .ripple {
   position: absolute;
@@ -327,6 +498,8 @@ body {
 }
 
 .ripple.is-firing { animation: ripple 0.45s var(--ease); }
+/* Right click gets its own colour so a mis-hold is obvious without looking. */
+.ripple.is-right { background: radial-gradient(circle, rgba(140, 200, 255, 0.55), transparent 65%); }
 
 @keyframes ripple {
   from { opacity: 0.9; transform: scale(0.35); }
@@ -337,31 +510,33 @@ body {
 
 .dpad {
   flex: 1;
-  min-height: 9rem;
   display: grid;
   grid-template-areas:
     '.    up    .'
     'left ok    right'
     '.    down  .';
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 0.5rem;
-  place-content: center;
-  padding: 0.8rem;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 0.6rem;
+  padding: 0.9rem;
   border: 1px solid var(--edge);
   border-radius: 18px;
   background: var(--ink-2);
 }
 
+.dpad[hidden] { display: none; }
+
+/* Fluid so the keys grow with the stage instead of leaving dead space. */
 .dkey {
   position: relative;
-  width: 4.4rem;
-  height: 4.4rem;
+  min-width: 0;
+  min-height: 0;
   color: var(--bone-2);
   background: var(--ink-3);
   border: 1px solid var(--edge);
   border-radius: 14px;
   font-family: var(--mono);
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   letter-spacing: 0.14em;
 }
 
@@ -381,7 +556,7 @@ body {
   border-width: 2px 2px 0 0;
 }
 
-.dkey-up::before    { grid-area: up;    transform: translateY(0.2rem) rotate(-45deg); }
+.dkey-up::before    { transform: translateY(0.2rem) rotate(-45deg); }
 .dkey-down::before  { transform: translateY(-0.2rem) rotate(135deg); }
 .dkey-left::before  { transform: translateX(0.2rem) rotate(-135deg); }
 .dkey-right::before { transform: translateX(-0.2rem) rotate(45deg); }
@@ -407,38 +582,43 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 1.1rem;
+  gap: 1rem;
 }
 
 .tbtn {
   position: relative;
-  width: 3.6rem;
-  height: 3.6rem;
+  width: 3rem;
+  height: 3rem;
   display: grid;
   place-items: center;
   color: var(--bone-2);
   background: var(--ink-2);
   border: 1px solid var(--edge);
   border-radius: 50%;
-  transition: transform 0.15s var(--ease), opacity 0.3s var(--ease);
+  transition: transform 0.15s var(--ease), width 0.25s var(--ease), height 0.25s var(--ease);
 }
 
-.tbtn svg { width: 1.5rem; height: 1.5rem; fill: none; }
+.tbtn svg { width: 1.3rem; height: 1.3rem; fill: none; }
 .tbtn:active { transform: scale(0.92); }
 
 .tbtn-play {
-  width: 4.6rem;
-  height: 4.6rem;
+  width: 3.7rem;
+  height: 3.7rem;
   color: var(--ink);
   background: var(--ember);
   border-color: transparent;
   box-shadow: 0 0.5rem 2rem rgba(255, 178, 107, 0.22);
 }
 
-.tbtn-play svg { width: 2rem; height: 2rem; fill: currentColor; }
+.tbtn-play svg { width: 1.65rem; height: 1.65rem; fill: currentColor; }
 .tbtn-play:active { background: var(--ember-hot); }
 
-.transport.is-off { opacity: 0.32; pointer-events: none; }
+/* Watching: this is the block you reach for, so it is the biggest thing here. */
+.app[data-context='watch'] .transport { gap: 1.5rem; }
+.app[data-context='watch'] .tbtn { width: 4.2rem; height: 4.2rem; }
+.app[data-context='watch'] .tbtn svg { width: 1.7rem; height: 1.7rem; }
+.app[data-context='watch'] .tbtn-play { width: 5.6rem; height: 5.6rem; }
+.app[data-context='watch'] .tbtn-play svg { width: 2.4rem; height: 2.4rem; }
 
 /* ------------------------------------------------------------------- utils */
 
@@ -447,6 +627,9 @@ body {
   grid-template-columns: repeat(4, 1fr);
   gap: 0.5rem;
 }
+
+.app[data-video='no'] .utils { grid-template-columns: repeat(3, 1fr); }
+.app[data-video='no'] .ubtn-cc { display: none; }
 
 .ubtn {
   height: 3rem;
@@ -462,6 +645,197 @@ body {
 
 .ubtn svg { width: 1.25rem; height: 1.25rem; }
 .ubtn:active { background: var(--ink-3); color: var(--ember); }
+.ubtn-cc { font-size: 0.72rem; letter-spacing: 0.1em; }
+.ubtn.is-on { color: var(--ember); border-color: var(--ember-deep); }
+
+/* ---------------------------------------------------------------- keyboard */
+
+/*
+ * A sheet rather than another row: the phone's own keyboard takes half the
+ * screen the moment the field is focused, so everything the sheet offers has to
+ * fit in the strip above it. It is pinned with --kb-inset, measured from the
+ * visual viewport, because a fixed element does not move for the soft keyboard
+ * on its own — bottom: 0 would put the enter key underneath it.
+ */
+.kb {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  /* Room for the home indicator, but only while it is the thing down there. */
+  --kb-safe: env(safe-area-inset-bottom);
+}
+
+.kb[data-soft='up'] { --kb-safe: 0px; }
+
+.kb-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 5, 8, 0.62);
+  backdrop-filter: blur(3px);
+  animation: fade 0.2s var(--ease) both;
+}
+
+.kb-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--kb-inset, 0px);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding:
+    0.9rem
+    calc(env(safe-area-inset-right) + 0.9rem)
+    calc(0.9rem + var(--kb-safe, 0px))
+    calc(env(safe-area-inset-left) + 0.9rem);
+  background: var(--ink-2);
+  border-top: 1px solid var(--edge-2);
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -1rem 3rem rgba(0, 0, 0, 0.55);
+  animation: rise-sheet 0.26s var(--ease) both;
+}
+
+.kb-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+
+.kb-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.6rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--bone-3);
+}
+
+.kb-done {
+  flex: none;
+  padding: 0.35rem 0.75rem;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ember);
+  background: transparent;
+  border: 1px solid var(--ember-deep);
+  border-radius: 999px;
+}
+
+.kb-field { display: flex; }
+
+/*
+ * 16px minimum, or iOS zooms the whole page the instant it takes focus and the
+ * remote never comes back to scale.
+ */
+.kb-input {
+  width: 100%;
+  padding: 0.85rem 1rem;
+  font-family: var(--mono);
+  font-size: 1rem;
+  color: var(--bone);
+  background: var(--ink);
+  border: 1px solid var(--edge-2);
+  border-radius: 14px;
+  outline: none;
+  transition: border-color 0.25s var(--ease);
+}
+
+.kb-input:focus { border-color: var(--ember-deep); }
+.kb-input::placeholder { color: var(--bone-3); }
+
+.kb-note {
+  margin: 0;
+  font-size: 0.58rem;
+  line-height: 1.5;
+  color: var(--bone-3);
+}
+
+/* The keys the phone's keyboard does not have. Enter is here too: the soft
+   keyboard's go key is easy to miss with a thumb on a large screen. */
+.kb-keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr) 1.4fr;
+  gap: 0.4rem;
+}
+
+.kb-key {
+  height: 2.9rem;
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--bone-2);
+  background: var(--ink-3);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+
+.kb-key:active { background: var(--ink-4); color: var(--ember); }
+
+.kb-key-go {
+  color: var(--ink);
+  background: var(--ember);
+  border-color: transparent;
+}
+
+.kb-key-go:active { background: var(--ember-hot); color: var(--ink); }
+
+@keyframes fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes rise-sheet {
+  from { transform: translateY(100%); }
+  to   { transform: none; }
+}
+
+/* ------------------------------------------------------------------ volume */
+
+/*
+ * Floats over the pad instead of holding a row open for controls that are
+ * touched a few times an hour. Bottom-centred so it lands under the thumb of
+ * whichever hand is holding the phone.
+ */
+.vol {
+  position: absolute;
+  left: 50%;
+  bottom: 0.9rem;
+  z-index: 4;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.4rem;
+  background: color-mix(in srgb, var(--ink) 78%, transparent);
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 0.6rem 2rem rgba(0, 0, 0, 0.45);
+  animation: rise 0.22s var(--ease) both;
+}
+
+.vol[hidden] { display: none; }
+
+.vol-btn {
+  width: 3.4rem;
+  height: 3.4rem;
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-size: 1.3rem;
+  color: var(--bone-2);
+  background: var(--ink-2);
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+}
+
+.vol-btn svg { width: 1.35rem; height: 1.35rem; }
+.vol-btn:active { background: var(--ink-3); color: var(--ember); }
 
 /* ------------------------------------------------------------------- chips */
 
@@ -475,55 +849,89 @@ body {
 
 .chips::-webkit-scrollbar { display: none; }
 
+/*
+ * Logo only. The marks carry the identity better than the names did, and at
+ * this size a row of them fits every source without scrolling.
+ */
 .chip {
   --accent: var(--ember);
   flex: none;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.7rem 1rem;
-  font-family: var(--mono);
-  font-size: 0.7rem;
+  width: 3.4rem;
+  height: 3.4rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font-size: 1.35rem;
+  line-height: 1;
   color: var(--bone-2);
   background: var(--ink-2);
   border: 1px solid var(--edge);
-  border-radius: 999px;
-  white-space: nowrap;
+  border-radius: 14px;
 }
 
-.chip::before {
-  content: '';
-  width: 0.4rem;
-  height: 0.4rem;
-  border-radius: 50%;
-  background: var(--accent);
+.chip-art {
+  width: 2.1rem;
+  height: 2.1rem;
+  object-fit: contain;
+  border-radius: 6px;
 }
 
+/* Which source is open still has to be legible without reading a label. */
 .chip.is-on {
-  color: var(--bone);
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, var(--ink-2));
+  background: color-mix(in srgb, var(--accent) 16%, var(--ink-2));
 }
 
 .chip:active { background: var(--ink-3); }
 
 .hint {
   margin: 0;
-  min-height: 1rem;
   font-size: 0.62rem;
   line-height: 1.5;
   text-align: center;
   color: var(--bone-3);
 }
 
+.hint:empty { display: none; }
+
 @keyframes rise {
   from { opacity: 0; transform: translateY(0.6rem); }
   to   { opacity: 1; transform: none; }
 }
 
+/*
+ * Short screens: give the pad back the space the trimmings were using. These
+ * set min-height, not height: the flex items are sized from a zero basis, and
+ * a height would be ignored on the main axis.
+ */
+@media (max-height: 40rem) {
+  .stage { min-height: 12rem; }
+  .app[data-context='watch'] .stage { min-height: 8rem; }
+  .app[data-context='watch'] .transport { min-height: 5.5rem; }
+  .app[data-context='watch'] .tbtn { width: 3.6rem; height: 3.6rem; }
+  .app[data-context='watch'] .tbtn-play { width: 4.6rem; height: 4.6rem; }
+  .hint { display: none; }
+}
+
 /* Landscape: the pad is the only thing worth keeping tall. */
 @media (orientation: landscape) and (max-height: 30rem) {
-  .now, .modes, .hint { display: none; }
-  .pad, .dpad { min-height: 5rem; }
-  .tbtn-play { width: 3.6rem; height: 3.6rem; }
+  .hint { display: none; }
+  /* The scrub survives here: seeking is the whole point of the Watch layout. */
+  .app[data-context='browse'] .now { display: none; }
+  .now { padding: 0.1rem 0.35rem 0.2rem; }
+  .scrub { padding: 0.5rem 0 0.1rem; }
+  .stage { min-height: 6rem; }
+  .app[data-context='watch'] .stage { min-height: 6rem; }
+  .app[data-context='watch'] .transport { min-height: 0; }
+  .tbtn, .app[data-context='watch'] .tbtn { width: 2.8rem; height: 2.8rem; }
+  .tbtn-play, .app[data-context='watch'] .tbtn-play { width: 3.4rem; height: 3.4rem; }
+  .tbtn svg, .app[data-context='watch'] .tbtn svg { width: 1.2rem; height: 1.2rem; }
+  .tbtn-play svg, .app[data-context='watch'] .tbtn-play svg { width: 1.5rem; height: 1.5rem; }
+  .ubtn { height: 2.4rem; }
+  /* The soft keyboard leaves barely a strip here, so the sheet keeps only the
+     field and the keys the phone does not have. */
+  .kb-note { display: none; }
+  .kb-sheet { gap: 0.4rem; padding-top: 0.6rem; }
+  .kb-input { padding: 0.6rem 0.9rem; }
+  .kb-key { height: 2.4rem; }
 }

@@ -30,6 +30,15 @@ describe('parseCommand', () => {
     expect(parseCommand('{"t":"key","key":"F12"}')).toBeNull();
   });
 
+  it('accepts a repeat count on a key, and rejects an unbounded one', () => {
+    expect(parseCommand('{"t":"key","key":"Backspace","repeat":8}')).toEqual({
+      t: 'key', key: 'Backspace', repeat: 8,
+    });
+    expect(parseCommand('{"t":"key","key":"Backspace","repeat":10000}')).toBeNull();
+    expect(parseCommand('{"t":"key","key":"Backspace","repeat":0}')).toBeNull();
+    expect(parseCommand('{"t":"key","key":"Backspace","repeat":1.5}')).toBeNull();
+  });
+
   it('rejects oversized frames before parsing them', () => {
     const huge = `{"t":"text","value":"${'a'.repeat(8000)}"}`;
     expect(parseCommand(huge)).toBeNull();

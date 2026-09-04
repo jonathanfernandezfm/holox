@@ -21,8 +21,9 @@ export const CommandSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('pointer.up') }),
   z.object({ t: z.literal('pointer.scroll'), dy: z.number().finite() }),
 
-  // Text entry.
-  z.object({ t: z.literal('key'), key: z.enum(ALLOWED_KEYS) }),
+  // Text entry. `repeat` lets the remote clear a field in one frame instead of
+  // one per character; capped so a bad frame cannot hold the queue open.
+  z.object({ t: z.literal('key'), key: z.enum(ALLOWED_KEYS), repeat: z.number().int().min(1).max(64).optional() }),
   z.object({ t: z.literal('text'), value: z.string().max(500) }),
   z.object({ t: z.literal('search'), q: z.string().max(200) }),
 

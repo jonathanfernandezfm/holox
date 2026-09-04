@@ -152,7 +152,13 @@ export class InputController {
     }).catch(() => undefined);
   }
 
-  async key(name: string): Promise<void> {
+  /**
+   * `repeat` presses the same key several times in one call. The phone uses it
+   * to rewind a field it is mirroring, where sending one frame per character
+   * would cost a round trip each and could interleave with the text that
+   * follows.
+   */
+  async key(name: string, repeat = 1): Promise<void> {
     const spec = KEYS[name];
     const client = this.bridge.activeClient();
     if (!spec || !client) return;
@@ -163,12 +169,14 @@ export class InputController {
       nativeVirtualKeyCode: spec.vk,
     };
     try {
-      await client.Input.dispatchKeyEvent({
-        ...base,
-        type: spec.text ? 'keyDown' : 'rawKeyDown',
-        ...(spec.text ? { text: spec.text, unmodifiedText: spec.text } : {}),
-      });
-      await client.Input.dispatchKeyEvent({ ...base, type: 'keyUp' });
+      for (let i = 0; i < repeat; i += 1) {
+        await client.Input.dispatchKeyEvent({
+          ...base,
+          type: spec.text ? 'keyDown' : 'rawKeyDown',
+          ...(spec.text ? { text: spec.text, unmodifiedText: spec.text } : {}),
+        });
+        await client.Input.dispatchKeyEvent({ ...base, type: 'keyUp' });
+      }
     } catch (err) {
       log.debug('key failed', err);
     }
