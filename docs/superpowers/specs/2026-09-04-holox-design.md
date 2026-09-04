@@ -95,6 +95,36 @@ these were settled during the build:
   sites navigate better with arrow keys. Haptics on every press. Volume is
   step-based with no readback, like a real remote. The scrub bar interpolates
   locally between server frames so it glides rather than steps.
+- **Two layouts, one DOM.** The remote reads `data-context` — `browse` or
+  `watch` — and places every block with `order`, so following the TV costs one
+  attribute write. Browse gives the trackpad every spare pixel; Watch puts the
+  scrub and transport on top and splits the remaining height two parts pad to
+  one part transport. Handing all the slack to the transport marooned the play
+  button in a blank third of the screen; handing it all to the pad made the two
+  layouts indistinguishable.
+
+  The switch is sticky: playback starting enters Watch, pausing does not leave
+  it, since pausing is exactly when a control is about to be pressed. It lapses
+  when the video goes away, as does a layout the user pinned by hand.
+
+  No protocol change was needed. `playback.state` and `capabilities.transport`
+  already said everything the layout depends on, and `pointer.tap` already
+  carried a `button`, so right click was a matter of sending it: a still press
+  held past the tap window, or a two-finger tap. Gesture recognition and the
+  context rules live in `web/remote/gestures.js`, free of the DOM so they can be
+  tested without a browser.
+- **Source identity is the logo.** Each service's own artwork is fetched once
+  and committed under `web/shared/logos/`, rather than loaded from the web at
+  runtime: the launcher then works offline, paints instantly, and does not
+  announce the household's viewing habits to a favicon service on every boot.
+  A source whose real favicon is illegible at tile size keeps an emoji instead —
+  cinehd's is a hairline mark covering four percent of its canvas. On the phone
+  the marks replaced the names outright, which fits every source in one row.
+- **A photograph behind the launcher**, buried under a dark gradient that is
+  part of the same background stack, so the surviving amount can be tuned per
+  band: a trace at the top, nothing by the bottom where the tiles sit. It is
+  also desaturated hard, because the picture is cold and this interface is warm,
+  and at full saturation even a few percent of it tints the whole screen.
 - **Adapters.** Data-shaped rather than modules. Search resolves in order:
   search URL, site-specific script, generic in-page search, then failure with an
   explanation.

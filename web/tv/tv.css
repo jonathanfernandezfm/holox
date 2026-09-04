@@ -15,6 +15,35 @@ body {
   cursor: none; /* there is no mouse on a TV; the remote paints its own cursor */
 }
 
+/*
+ * A photograph behind everything, almost entirely buried. The dark gradient is
+ * part of the same background stack rather than a separate opacity, so the
+ * amount of picture that survives can be tuned per band: a trace at the top
+ * where the sky is, nothing at all by the bottom where the tiles sit.
+ *
+ * It is also desaturated hard. The photograph is cold lilac and this interface
+ * is warm amber; at full saturation even a few percent of it tints the whole
+ * screen and fights the palette.
+ */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(
+      to bottom,
+      rgba(7, 8, 12, 0.74) 0%,
+      rgba(7, 8, 12, 0.84) 45%,
+      rgba(7, 8, 12, 0.96) 80%,
+      var(--ink) 100%
+    ),
+    url('/shared/bg/winter.jpg');
+  background-size: cover;
+  background-position: center 30%;
+  filter: saturate(0.45);
+}
+
 .stage {
   position: relative;
   z-index: 1;
@@ -231,11 +260,17 @@ body {
   filter: saturate(1.1);
 }
 
+/*
+ * The logo is what you actually navigate by from across a room, so it is the
+ * largest thing on the tile. Rounded because most of these are square app
+ * icons whose own corners are already rounded; the radius just avoids a hard
+ * edge against the card.
+ */
 .tile-art {
-  width: 3.4rem;
-  height: 3.4rem;
+  width: 4.6rem;
+  height: 4.6rem;
   object-fit: contain;
-  border-radius: 8px;
+  border-radius: 10px;
 }
 
 .tile-foot {

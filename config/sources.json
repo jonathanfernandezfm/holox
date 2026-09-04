@@ -6,7 +6,7 @@
       "url": "http://localhost:8096",
       "adapter": "jellyfin",
       "color": "#00a4dc",
-      "icon": "🎬"
+      "icon": "/shared/logos/jellyfin.svg"
     },
     {
       "id": "cine",
@@ -21,7 +21,7 @@
       "url": "https://www.netflix.com/browse",
       "adapter": "netflix",
       "color": "#e50914",
-      "icon": "🎞"
+      "icon": "/shared/logos/netflix.png"
     },
     {
       "id": "prime",
@@ -29,30 +29,7 @@
       "url": "https://www.primevideo.com",
       "adapter": "primevideo",
       "color": "#00a8e1",
-      "icon": "🎦"
-    },
-    {
-      "id": "rtve",
-      "name": "RTVE Play",
-      "url": "https://www.rtve.es/play/",
-      "adapter": "rtve",
-      "color": "#ff6a13",
-      "icon": "📡"
-    },
-    {
-      "id": "pluto",
-      "name": "Pluto TV",
-      "url": "https://pluto.tv/es/",
-      "color": "#ffe100",
-      "icon": "🛰"
-    },
-    {
-      "id": "archive",
-      "name": "Archive",
-      "url": "https://archive.org/details/movies",
-      "adapter": "archive",
-      "color": "#5b8dd6",
-      "icon": "🏛"
+      "icon": "/shared/logos/primevideo.png"
     },
     {
       "id": "youtube",
@@ -60,7 +37,7 @@
       "url": "https://www.youtube.com",
       "adapter": "youtube",
       "color": "#ff0033",
-      "icon": "📺"
+      "icon": "/shared/logos/youtube.png"
     }
   ]
 }

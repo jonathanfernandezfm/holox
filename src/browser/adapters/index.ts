@@ -43,15 +43,6 @@ export const ADAPTERS: Record<string, Adapter> = {
     id: 'primevideo',
     searchUrl: 'https://www.primevideo.com/search?phrase={q}',
   },
-  rtve: {
-    id: 'rtve',
-    searchUrl: 'https://www.rtve.es/play/buscador/?q={q}',
-  },
-  archive: {
-    id: 'archive',
-    // Restricted to films, otherwise the results are mostly books and audio.
-    searchUrl: 'https://archive.org/search?query={q}&and[]=mediatype%3A%22movies%22',
-  },
   generic: {
     id: 'generic',
   },
