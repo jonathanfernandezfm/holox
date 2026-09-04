@@ -113,6 +113,9 @@ body {
   justify-content: center;
   gap: 2.2rem;
   min-height: 0;
+  /* Without this the rail's content width wins and drags the whole stage
+     wider than the screen, clipping the last tile and the header. */
+  min-width: 0;
 }
 
 .eyebrow {
@@ -132,6 +135,12 @@ body {
   overflow-x: auto;
   padding: 0.6rem 0;
   scrollbar-width: none;
+  /* Flex items default to min-width:auto, which refuses to shrink below the
+     content width — so overflow-x never engaged and the rail overflowed the
+     stage instead of scrolling. */
+  min-width: 0;
+  max-width: 100%;
+  scroll-behavior: smooth;
 }
 
 .rail::-webkit-scrollbar { display: none; }
@@ -146,7 +155,11 @@ body {
   text-align: left;
   cursor: none;
   position: relative;
-  width: clamp(170px, 15.5vw, 300px);
+  /* Hold size instead of squeezing once the rail has to scroll. */
+  flex: none;
+  /* Sized so six tiles fit a 1080p screen without scrolling, which is the
+     point of a launcher. Past that the rail scrolls. */
+  width: clamp(150px, 13vw, 250px);
   aspect-ratio: 3 / 4;
   border: 1px solid var(--edge);
   border-radius: 14px;

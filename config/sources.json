@@ -9,6 +9,36 @@
       "icon": "🎬"
     },
     {
+      "id": "cine",
+      "name": "Cine",
+      "url": "https://cinehd.vc/home",
+      "color": "#a855f7",
+      "icon": "🍿"
+    },
+    {
+      "id": "rtve",
+      "name": "RTVE Play",
+      "url": "https://www.rtve.es/play/",
+      "adapter": "rtve",
+      "color": "#ff6a13",
+      "icon": "📡"
+    },
+    {
+      "id": "pluto",
+      "name": "Pluto TV",
+      "url": "https://pluto.tv/es/",
+      "color": "#ffe100",
+      "icon": "🛰"
+    },
+    {
+      "id": "archive",
+      "name": "Archive",
+      "url": "https://archive.org/details/movies",
+      "adapter": "archive",
+      "color": "#5b8dd6",
+      "icon": "🏛"
+    },
+    {
       "id": "youtube",
       "name": "YouTube",
       "url": "https://www.youtube.com",

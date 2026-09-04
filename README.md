@@ -47,7 +47,12 @@ HOLOX_KIOSK=0 npm run dev
 
 ## Adding sources
 
-Edit `config/sources.json`. A source is a name and a URL:
+The launcher currently carries six tiles: **Library** (Jellyfin), **Cine**,
+**RTVE Play**, **Pluto TV**, **Archive** (public-domain films) and **YouTube**.
+Six is what fits a 1080p screen without scrolling; beyond that the rail scrolls
+and D-pad navigation follows the focused tile.
+
+Edit `config/sources.json` to change them. A source is a name and a URL:
 
 ```json
 {

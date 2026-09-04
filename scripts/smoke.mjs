@@ -2,6 +2,7 @@
  * End-to-end smoke test against a running holox instance.
  * Throwaway: proves the wiring works, not a substitute for the unit tests.
  */
+import { readFileSync } from 'node:fs';
 import WebSocket from 'ws';
 import CDP from 'chrome-remote-interface';
 
@@ -102,7 +103,14 @@ check('websocket accepts a paired token', socket.readyState === WebSocket.OPEN);
 await sleep(400);
 const first = frames.find((f) => f.t === 'state');
 check('server pushes state on connect', Boolean(first));
-check('state lists configured sources', (first?.state.sources ?? []).length === 2);
+// Compare against the config rather than a hardcoded count, so adding a tile
+// does not fail the suite.
+const configured = JSON.parse(
+  readFileSync(new URL('../config/sources.json', import.meta.url), 'utf8'),
+).sources;
+check('state lists every configured source',
+  (first?.state.sources ?? []).length === configured.length,
+  `${first?.state.sources?.length} vs ${configured.length} in sources.json`);
 check('state reports the browser as connected', first?.state.browserConnected === true);
 
 const send = (msg) => socket.send(JSON.stringify(msg));

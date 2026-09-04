@@ -108,6 +108,9 @@ function focusTile(tile) {
   for (const other of els.rail.querySelectorAll('.tile')) other.classList.remove('is-focus');
   tile.classList.add('is-focus');
   tile.focus();
+  // With enough sources the rail scrolls, so walking off the edge has to bring
+  // the next tile into view rather than focusing something off screen.
+  tile.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
 }
 
 function renderConnection(state) {
