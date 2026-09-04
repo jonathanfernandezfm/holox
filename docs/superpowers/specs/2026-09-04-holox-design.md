@@ -148,6 +148,24 @@ Reported as "tap to click does not work" and "the Library does not load".
    between them, a TV navigated only by remote showed no focus indicator at all.
    The launcher now sets an explicit class, with the pseudo-classes as fallback.
 
+## Second round of fixes
+
+10. **The cursor never appeared on YouTube.** Input was landing correctly the
+    whole time — the page counted the moves and clicks — but the overlay was
+    missing, so the trackpad felt dead. YouTube enforces Trusted Types, which
+    makes any `innerHTML` assignment throw, killing the injection silently. The
+    arrow is now a `clip-path` on a plain div, touching no `innerHTML` at all.
+
+11. **Back did nothing from a source's landing page.** Sources open in their own
+    tab, so there is one history entry and `history.back()` is a no-op. Back now
+    steps through the page's history when there is any and returns to the
+    launcher when there is not, which is what back means on a TV.
+
+Both were misread from their symptoms. "Tap does not work" was an inert
+launcher, and "the cursor does not work on YouTube" was a Content Security
+policy rejecting an `innerHTML` write — in neither case was the input path at
+fault. Instrumenting the page before proposing a fix is what separated them.
+
 ## Extension points
 
 - **Cast** is already the core primitive ("open this URL on the TV").

@@ -240,8 +240,32 @@ export class BrowserBridge extends EventEmitter {
     return null;
   }
 
-  async back(): Promise<void> {
-    await this.evaluate('history.back()');
+  /**
+   * Step back one page, reporting whether there was anywhere to go.
+   *
+   * Sources open in their own tab, so a source's landing page has nothing
+   * behind it and `history.back()` is a silent no-op — which is exactly what
+   * made the remote's back button look broken. The caller falls back to the
+   * launcher, which is what "back" means on a TV anyway.
+   */
+  async back(): Promise<boolean> {
+    const tab = this.activeTab();
+    if (!tab || this.activeId === HOME_ID) return false;
+    // In single-tab mode the launcher is itself a history entry; going home
+    // explicitly keeps the reported state and the screen in agreement.
+    if (this.strategy === 'single') return false;
+
+    try {
+      const { currentIndex, entries } = await tab.client.Page.getNavigationHistory();
+      const previous = entries[currentIndex - 1];
+      if (currentIndex > 0 && previous) {
+        await tab.client.Page.navigateToHistoryEntry({ entryId: previous.id });
+        return true;
+      }
+    } catch (err) {
+      log.debug('history lookup failed', err);
+    }
+    return false;
   }
 
   async reload(): Promise<void> {

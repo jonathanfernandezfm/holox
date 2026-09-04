@@ -238,9 +238,13 @@ export class HoloxCore {
       case 'source.home':
         await this.bridge.goHome();
         return;
-      case 'nav.back':
-        await this.bridge.back();
+      case 'nav.back': {
+        // On a TV, back means "up one level": step back through the page's own
+        // history if there is any, otherwise return to the launcher.
+        const steppedBack = await this.bridge.back();
+        if (!steppedBack) await this.bridge.goHome();
         return;
+      }
       case 'nav.reload':
         await this.bridge.reload();
         return;

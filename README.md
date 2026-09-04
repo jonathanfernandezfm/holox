@@ -80,6 +80,44 @@ netflix: { id: 'netflix', searchUrl: 'https://www.netflix.com/search?q={q}' },
 reading the page's `<video>` element directly, which nearly every site uses. An
 adapter only adds typed search.
 
+## Media library
+
+The Library tile is a [Jellyfin](https://jellyfin.org) server running on this
+machine as a Windows service, started automatically at boot.
+
+| | |
+|---|---|
+| Web UI | <http://localhost:8096/web/> |
+| Films | `F:\Media\Movies` |
+| Series | `F:\Media\Series` |
+| Remote access | disabled — LAN only |
+
+Drop files into those folders and Jellyfin picks them up. It matches on file
+names, so name things the way it expects:
+
+```
+F:\Media\Movies\Dune (2021)\Dune (2021).mkv
+F:\Media\Series\Severance\Season 01\Severance S01E01.mkv
+```
+
+Then either wait for the periodic scan or hit **Scan All Libraries** in the
+Jellyfin dashboard.
+
+### Setting it up again
+
+Both scripts are safe to re-run and never delete anything:
+
+```bash
+npm run setup:jellyfin                      # wizard + libraries, optional path arg
+npm run signin:jellyfin -- <user> <password> # sign the TV browser in once
+```
+
+The sign-in only needs doing once: Jellyfin keeps the session in holox's
+browser profile, so the Library tile opens straight into the library rather
+than a login screen. Run it again if that profile is ever cleared.
+
+Change the password under **Dashboard → Users** in the Jellyfin web UI.
+
 ## Settings
 
 All optional, all environment variables:
@@ -148,4 +186,5 @@ TV actually navigated. Run it with holox already running.
 
 Games and native app launching: every source is a web target, which keeps the
 launcher simple. Download automation (Sonarr/Radarr/Prowlarr) is a separate
-stack — point a source at your library server and it shows up as a tile.
+stack — point it at `F:\Media` and the files appear in the Library tile with no
+changes here.

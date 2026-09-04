@@ -40,20 +40,29 @@ const KEYS: Record<string, KeySpec> = {
 /**
  * Injected into the page to draw the cursor. Appends to the fullscreen element
  * when one is present, because the browser's top layer would otherwise cover it.
+ *
+ * The arrow is a clip-path on a plain div rather than inline SVG: sites that
+ * enforce Trusted Types (YouTube among them) throw on any innerHTML assignment,
+ * which silently killed the whole injection and left the trackpad moving an
+ * invisible pointer. Nothing here touches innerHTML, so it works everywhere.
+ * The stacked drop-shadows outline the arrow so it stays visible on white.
  */
 function cursorScript(x: number, y: number): string {
   return `(() => {
   const host = document.fullscreenElement || document.documentElement;
   let el = document.getElementById('__holox-cursor');
   if (!el || el.parentNode !== host) {
-    el?.remove();
+    el && el.remove();
     el = document.createElement('div');
     el.id = '__holox-cursor';
-    el.style.cssText = 'position:fixed;left:0;top:0;width:26px;height:26px;z-index:2147483647;' +
-      'pointer-events:none;will-change:transform;transition:transform 70ms linear,opacity 200ms ease;';
-    el.innerHTML = '<svg viewBox="0 0 26 26" width="26" height="26">' +
-      '<path d="M5 2 L5 20 L10 15.5 L13 22.5 L16.5 21 L13.5 14 L20 13.5 Z" ' +
-      'fill="#fff" stroke="rgba(0,0,0,.65)" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+    el.style.cssText = [
+      'position:fixed', 'left:0', 'top:0', 'width:22px', 'height:26px',
+      'z-index:2147483647', 'pointer-events:none', 'will-change:transform',
+      'background:#fff',
+      'clip-path:polygon(0% 0%, 0% 76%, 24% 58%, 40% 96%, 58% 88%, 42% 52%, 74% 48%)',
+      'filter:drop-shadow(0 0 1px rgba(0,0,0,.9)) drop-shadow(0 1px 2px rgba(0,0,0,.55))',
+      'transition:transform 70ms linear, opacity 200ms ease',
+    ].join(';');
     host.appendChild(el);
   }
   el.style.opacity = '1';
