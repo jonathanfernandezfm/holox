@@ -187,13 +187,123 @@ can drive.
 
 ## Running it as a TV box
 
-**Never sleep.** The wake-on-TV problem is best solved by not sleeping. An idle
-laptop with its display off draws roughly 5–10W. Set the power plan to never
-sleep, display off after a few minutes, and closing the lid to do nothing.
+A laptop wired to a TV should behave like an appliance: it never sleeps, it
+never asks for a password, and holox is already running whenever you look at
+it. Windows will do all three, but the defaults fight you in a few specific
+places, and two of them are not obvious.
 
-**Start on boot.** Task Scheduler → new task → trigger *At log on*, action
-`npm start` with the project as the working directory, and tick *Run whether
-user is logged on or not*.
+### Never sleep
+
+The wake-on-TV problem is best solved by not sleeping at all. An idle laptop
+with its display off draws roughly 5-10W. Run this once from an elevated
+PowerShell:
+
+```powershell
+powercfg /change standby-timeout-ac 0
+powercfg /change standby-timeout-dc 0
+powercfg /change hibernate-timeout-ac 0
+powercfg /change hibernate-timeout-dc 0
+powercfg /change monitor-timeout-ac 0
+powercfg /change monitor-timeout-dc 0
+powercfg /change disk-timeout-ac 0
+powercfg /change disk-timeout-dc 0
+
+# lid close does nothing, on mains and on battery
+powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS 5ca83367-6e45-459f-a27b-476b1d01c936 0
+powercfg /setdcvalueindex SCHEME_CURRENT SUB_BUTTONS 5ca83367-6e45-459f-a27b-476b1d01c936 0
+# the unattended timeout, which is what actually applies after a wake timer fires
+powercfg /setacvalueindex SCHEME_CURRENT SUB_SLEEP 7bc4a2f9-d8fc-4469-b07b-33eb785aaca0 0
+powercfg /setactive SCHEME_CURRENT
+
+powercfg /hibernate off   # also disables Fast Startup, so reboots come up clean
+```
+
+And stop the screen saver covering the kiosk:
+
+```powershell
+reg add "HKCU\Control Panel\Desktop" /v ScreenSaveActive /t REG_SZ /d 0 /f
+reg add "HKCU\Control Panel\Desktop" /v ScreenSaverIsSecure /t REG_SZ /d 0 /f
+```
+
+**Do not let Windows blank the display on a timer.** The trackpad and D-pad
+reach the page through the DevTools Protocol, not the operating system's input
+queue, so they cannot wake a display Windows has turned off — and the protocol
+has `display.off` with no counterpart. The picture would stay dark until
+somebody touched the laptop. Leave the monitor timeout at never and blank the
+screen deliberately from the remote's display-off button instead. Volume is the
+one control that does travel through the real input queue, via `SendKeys`, so
+volume up should also bring the picture back; worth confirming on your machine
+before relying on it.
+
+### Log on without a keyboard
+
+None of the above helps if a reboot parks the TV at the lock screen. Run
+`netplwiz`, select the user, and untick *Users must enter a user name and
+password*. If that checkbox is not there — it is hidden on machines using a
+Microsoft account or Windows Hello — reveal it first:
+
+```powershell
+reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\PasswordLess\Device" `
+  /v DevicePasswordLessBuildVersion /t REG_DWORD /d 0 /f
+```
+
+Prefer `netplwiz` over the `AutoAdminLogon` registry route: the latter keeps
+your password in the registry in plain text.
+
+While you are here, widen Windows Update's active hours, or it will reboot the
+box in the middle of an evening.
+
+### Start holox at log on
+
+```powershell
+$node = (Get-Command node).Source
+$me   = "$env:USERDOMAIN\$env:USERNAME"
+
+$action = New-ScheduledTaskAction -Execute $node `
+  -Argument "node_modules\tsx\dist\cli.mjs src\index.ts" `
+  -WorkingDirectory "C:\path\to\holox"
+
+$trigger = New-ScheduledTaskTrigger -AtLogOn -User $me
+$trigger.Delay = "PT20S"   # let the network and Jellyfin come up first
+
+$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+  -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
+  -RestartInterval (New-TimeSpan -Minutes 1) -RestartCount 3
+
+$principal = New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive
+
+Register-ScheduledTask -TaskName holox -Action $action -Trigger $trigger `
+  -Settings $settings -Principal $principal -Force
+```
+
+Three of those flags are load-bearing, and the Task Scheduler UI gets all three
+wrong by default:
+
+- **Run only when the user is logged on** (`-LogonType Interactive`). The
+  tempting *Run whether user is logged on or not* puts the task in session 0,
+  which has no desktop. holox would start, Edge would have nowhere to draw, and
+  the TV would stay black.
+- **`-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries`.** Out of the box a
+  task refuses to start on battery and is killed the moment you unplug.
+- **`-ExecutionTimeLimit 0`.** The default stops the task after three days.
+
+Calling `node` directly rather than `npm start` keeps the process tree to a
+single node process, which is what the restart rule then supervises. A console
+window sits behind the kiosk; Edge is fullscreen on top of it.
+
+### Loose ends
+
+- **Firewall.** The phone needs to reach `HOLOX_PORT` over the LAN. Windows
+  prompts on first run, but a task started at log on has nobody to answer it,
+  so add the rule up front:
+  `New-NetFirewallRule -DisplayName holox -Direction Inbound -Protocol TCP -LocalPort 8722 -Profile Private -Action Allow`.
+  Check the network is classified Private, not Public, with
+  `Get-NetConnectionProfile`.
+- **Battery.** Permanently plugged in at 100% will swell the cell over a year or
+  two. If the BIOS offers a charge limit, cap it around 60-80%.
+- **Verify.** Reboot, wait half a minute, and the TV should land on the
+  launcher. `Get-ScheduledTask holox | Get-ScheduledTaskInfo` reports the last
+  result, and `npm run smoke` exercises the whole remote path.
 
 ## Development
 
