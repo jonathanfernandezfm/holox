@@ -9,6 +9,7 @@
 import { EventEmitter } from 'node:events';
 import CDP from 'chrome-remote-interface';
 import { logger } from '../logger.js';
+import { loadSkin, skinInjectionScript } from './skins.js';
 
 const log = logger('cdp');
 
@@ -97,6 +98,26 @@ export class BrowserBridge extends EventEmitter {
   }
 
   /**
+   * Register the source's skin, if it has one, so every document this tab loads
+   * comes up already wearing it — including after a reload or a search.
+   *
+   * A skin is decoration. Failing to apply one must never stop the source from
+   * opening, so everything here is best-effort and only logged.
+   */
+  private async applySkin(sourceId: string, client: CDP.Client): Promise<void> {
+    try {
+      const css = await loadSkin(sourceId);
+      if (!css) return;
+      await client.Page.addScriptToEvaluateOnNewDocument({
+        source: skinInjectionScript(css),
+      });
+      log.info(`skinned "${sourceId}"`);
+    } catch (err) {
+      log.warn(`could not skin "${sourceId}"`, err);
+    }
+  }
+
+  /**
    * Open (or reuse) the tab for a source and bring it to the front.
    *
    * By default a warm tab is resumed where you left it, which is the point of
@@ -117,8 +138,14 @@ export class BrowserBridge extends EventEmitter {
     let tab = this.tabs.get(sourceId);
     if (!tab) {
       try {
-        const target = await CDP.New({ port: this.cdpPort, url });
-        tab = { targetId: target.id, client: await this.attach(target.id), url };
+        // Opened blank on purpose. A skin has to be registered before the first
+        // document exists, and CDP.New with a url has already started loading
+        // it — so the tab is created empty, dressed, and only then navigated.
+        const target = await CDP.New({ port: this.cdpPort, url: 'about:blank' });
+        const client = await this.attach(target.id);
+        await this.applySkin(sourceId, client);
+        await client.Page.navigate({ url });
+        tab = { targetId: target.id, client, url };
         this.tabs.set(sourceId, tab);
         log.info(`opened tab for "${sourceId}"`);
       } catch (err) {

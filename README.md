@@ -119,6 +119,37 @@ netflix: { id: 'netflix', searchUrl: 'https://www.netflix.com/search?q={q}' },
 reading the page's `<video>` element directly, which nearly every site uses. An
 adapter only adds typed search.
 
+### Skins
+
+A skin dresses a source in holox's own palette. Drop `web/skins/<source-id>.css`
+in and that source is skinned the next time its tab opens — there is nothing to
+register and nothing to add to `sources.json`, the file being there is the whole
+configuration.
+
+The palette is not restated in a skin. holox lifts the font import and the
+`:root` block out of `web/shared/tokens.css` and puts them in front of the skin
+at injection time, so a colour changed in the shell moves the skins with it.
+Write `var(--ember)`, never `#ffb26b`.
+
+Skins are cosmetic. Nothing in one reads or reshapes a site's content, so a skin
+that goes stale after a redesign costs you a repaint, never a broken source.
+
+Two things are worth knowing before writing one:
+
+- **Only target names that survive a rebuild** — semantic classes, `data-`
+  attributes, ARIA roles, MUI's `.Mui*-root`. Never a generated hash class.
+- **The skin is adopted, not appended.** It goes in as a constructed stylesheet,
+  which the cascade orders after every `<style>` and `<link>` in the document.
+  That is the only placement that reliably wins: Jellyfin, for instance, hangs
+  its theme sheet off a `<link>` inside a `<div>` in the body, so anything
+  appended to `<head>` loses to it on document order. The upshot is that a skin
+  needs no `!important` — but it does still lose to a *more specific* selector,
+  which is why the Jellyfin skin names `.preload` explicitly.
+
+`@import` cannot ride along, because a constructed stylesheet discards it. holox
+splits imports out and adds them as ordinary `<link>`s, so font imports in a
+skin work normally.
+
 ## Media library
 
 The Library tile is a [Jellyfin](https://jellyfin.org) server running on this
@@ -156,6 +187,39 @@ browser profile, so the Library tile opens straight into the library rather
 than a login screen. Run it again if that profile is ever cleared.
 
 Change the password under **Dashboard → Users** in the Jellyfin web UI.
+
+### How the Library is dressed
+
+Jellyfin's own interface is a competent one that looks nothing like the rest of
+holox, so it is skinned: `web/skins/jellyfin.css` repaints it in the shell's ink
+and ember, sets it in Chivo Mono with Instrument Serif titles, and lays the same
+grain and vignette over it. Nothing is installed into Jellyfin — no server-wide
+custom CSS, no database change — so your phone and laptop still see the stock
+interface, and the theme lives in the repo where it can be reviewed and reverted.
+
+To see what it looks like, with holox running and the Library tile open:
+
+```bash
+npm run shots:jellyfin -- baseline   # -> shots/jellyfin-baseline/
+npm run shots:jellyfin               # -> shots/jellyfin/
+```
+
+Verification here is visual. Nothing asserts that it is beautiful; the shots
+just make before-and-after a fair comparison, and make it obvious when a Jellyfin
+upgrade has chipped the theme.
+
+Two things worth knowing:
+
+- **A repaint has a ceiling.** Palette, type, density and texture are reachable.
+  Jellyfin's spacing rhythm, poster treatment and transitions are not, and
+  survive underneath.
+- **This is the desktop layout.** Jellyfin ships a `tv` layout as well, which it
+  will not auto-select in a laptop browser (`documentElement` here carries
+  `layout-desktop`). It is worth trying once from **Settings → Display →
+  Layout** and judging on the actual television — it is tuned for D-pad-only, so
+  it may fight the remote's trackpad cursor. The skin's colour and type rules
+  are layout-agnostic and will follow you across; only the small density block
+  at the foot of the file is scoped to `.layout-desktop`.
 
 ## Settings
 
@@ -312,6 +376,7 @@ npm run dev        # restart on change, windowed browser
 npm test           # unit tests
 npm run typecheck
 npm run smoke      # end-to-end checks against a running instance
+npm run shots:jellyfin  # screenshot the skinned Library
 ```
 
 The smoke test pairs, drives the browser over the real protocol and asserts the

@@ -1,0 +1,509 @@
+/*
+ * Jellyfin, dressed as holox.
+ *
+ * Jellyfin keeps its whole colour surface in one small theme sheet
+ * (`/web/themes/dark/theme.css`) built from semantic class names — .cardBox,
+ * .skinHeader, .detailRibbon — with no hashed class names and no custom
+ * properties. That sheet is the seam this skin works against: every rule below
+ * answers a declaration in it, which is why the selectors look so specific.
+ *
+ * Two rules for anything added here:
+ *
+ *   1. Only target names that survive a rebuild — semantic classes, data
+ *      attributes, ARIA roles, MUI's .Mui*-root. Never an emotion hash.
+ *   2. Colour and type stay unscoped so they hold up if the layout is ever
+ *      switched to `tv`. Only geometry is scoped to .layout-desktop.
+ *
+ * The palette is prepended at injection time from web/shared/tokens.css — do
+ * not restate colours here, use the tokens.
+ *
+ * This is a repaint, and a repaint has a ceiling. Jellyfin's spacing rhythm,
+ * poster treatment and transitions are its own and survive underneath.
+ */
+
+/* ------------------------------------------------------------- surfaces */
+
+/*
+ * `.preload` sits on <html> while the client boots and paints Jellyfin's own
+ * near-black. It has to be named explicitly: as a class it outranks the bare
+ * `html` selector, so without it the first moments of every load flash #101010.
+ */
+html,
+.preload,
+.backgroundContainer,
+.dialog,
+.nowPlayingContextMenu,
+.nowPlayingPlaylist {
+  background-color: var(--ink);
+}
+
+/* Jellyfin drops a backdrop behind the detail page and dims it. Ink at 0.9
+   keeps the artwork readable without letting its colour tint the palette. */
+.backgroundContainer.withBackdrop {
+  background-color: rgba(7, 8, 12, 0.9);
+}
+
+.skinHeader-withBackground,
+.collapseContent,
+.paperList,
+.visualCardBox,
+.formDialogHeader:not(.formDialogHeader-clear),
+.formDialogFooter:not(.formDialogFooter-clear) {
+  background-color: var(--ink-2);
+}
+
+.mainDrawer,
+.drawer-open {
+  background-color: var(--ink-2);
+}
+
+.fab,
+.raised,
+.toast,
+.appfooter,
+.playlistSectionButton {
+  background: var(--ink-3);
+  color: var(--bone);
+}
+
+.fab:focus,
+.raised:focus {
+  background: var(--ink-4);
+}
+
+.detailRibbon {
+  background: rgba(12, 14, 21, 0.8);
+}
+
+.noBackdropTransparency .detailPagePrimaryContainer,
+.noBackdropTransparency .detailPageSecondaryContainer {
+  background-color: var(--ink);
+}
+
+.infoBanner {
+  background: var(--ink-2);
+  color: var(--bone);
+}
+
+/*
+ * Placeholder tiles for items with no artwork. Jellyfin ships five blues; these
+ * are five ink shades so an unmatched film reads as a gap in the shelf rather
+ * than a bright blue rectangle shouting for attention.
+ */
+.defaultCardBackground1 { background-color: var(--ink-2); }
+.defaultCardBackground2 { background-color: var(--ink-4); }
+.defaultCardBackground3 { background-color: var(--ink-3); }
+.defaultCardBackground4 { background-color: var(--ink-2); }
+.defaultCardBackground5 { background-color: var(--ink-4); }
+
+/* ----------------------------------------------------------------- text */
+
+html,
+.skinHeader {
+  color: var(--bone);
+}
+
+.checkboxListLabel,
+.inputLabel,
+.inputLabelUnfocused,
+.paperListLabel,
+.textareaLabelUnfocused {
+  color: var(--bone-2);
+}
+
+.cardText-secondary,
+.fieldDescription,
+.listItem .secondary,
+.nowPlayingBarSecondaryText,
+.programSecondaryTitle,
+.secondaryText {
+  color: var(--bone-2);
+}
+
+.alphaPickerButton {
+  color: var(--bone-3);
+}
+
+.alphaPickerButton-selected {
+  color: var(--bone);
+}
+
+.emby-tab-button {
+  color: var(--bone-3);
+}
+
+.emby-tab-button-active {
+  color: var(--bone);
+}
+
+.mediaInfoText {
+  background: rgba(242, 233, 221, 0.1);
+  color: var(--bone);
+}
+
+/* --------------------------------------------------------------- accent */
+
+/*
+ * Jellyfin's accent is a mid-blue carrying white text. Ember is a light warm
+ * amber, so anything filled with it takes ink text instead — white on ember is
+ * unreadable, and this is looked at from three metres away.
+ */
+.button-submit,
+.selectionCommandsPanel,
+.countIndicator,
+.fullSyncIndicator,
+.mediaSourceIndicator,
+.playedIndicator,
+.emby-button.detailFloatingButton {
+  background: var(--ember);
+  color: var(--ink);
+}
+
+.button-submit:focus {
+  background: var(--ember-hot);
+  color: var(--ink);
+}
+
+.navMenuOption-selected,
+.emby-select-tv-withcolor:focus,
+.guide-channelHeaderCell:focus,
+.programCell:focus,
+.alphaPickerButton-tv:focus {
+  background-color: var(--ember) !important;
+  color: var(--ink) !important;
+}
+
+.emby-button.show-focus:focus {
+  background: var(--ember);
+  color: var(--ink);
+}
+
+.button-link,
+.button-flat:hover,
+.inputLabelFocused,
+.selectLabelFocused,
+.textareaLabelFocused,
+.upNextDialog-countdownText,
+.metadataSidebarIcon,
+.emby-tab-button:hover,
+.emby-tab-button.show-focus:focus {
+  color: var(--ember);
+}
+
+.buttonActive {
+  color: var(--ember) !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .paper-icon-button-light:hover:not(:disabled) {
+    background-color: rgba(255, 178, 107, 0.16);
+    color: var(--ember);
+  }
+}
+
+.paper-icon-button-light:active:not(:disabled) {
+  background-color: rgba(255, 178, 107, 0.16);
+  color: var(--ember);
+}
+
+.paper-icon-button-light.show-focus:focus {
+  color: var(--ember);
+}
+
+.itemProgressBarForeground,
+.emby-checkbox:checked + span + .checkboxOutline {
+  background-color: var(--ember);
+}
+
+/*
+ * The tick sets its own white rather than inheriting, so it has to be named:
+ * white on ember is unreadable, where ink on ember is not.
+ */
+.emby-checkbox:checked + span + .checkboxOutline .checkboxIcon-checked {
+  color: var(--ink);
+}
+
+/*
+ * Jellyfin's wordmark is a fixed blue-violet PNG, and it is the one thing on
+ * screen still advertising another product. Draining it to bone is enough — it
+ * then reads as a label rather than a logo, and no asset has to be shipped or
+ * served to a page on a different origin.
+ */
+.pageTitleWithDefaultLogo {
+  filter: grayscale(1) brightness(1.9) contrast(0.85);
+  opacity: 0.75;
+}
+
+.emby-checkbox:checked + span + .checkboxOutline,
+.emby-checkbox:focus:not(:checked) + span + .checkboxOutline,
+.progressring-spiner {
+  border-color: var(--ember);
+}
+
+.itemSelectionPanel {
+  border: 1px solid var(--ember);
+}
+
+/* --------------------------------------------------------------- typography */
+
+/*
+ * The shell sets everything in Chivo Mono and reserves Instrument Serif for
+ * display type. Doing the same here is most of what makes the Library stop
+ * looking like a different application.
+ *
+ * Mono for long prose is the compromise. Plot summaries get extra leading and
+ * negative tracking below to keep them readable; if they still read badly on
+ * the actual TV, that is the first thing to revisit.
+ */
+html {
+  font-family: var(--mono);
+}
+
+.itemName,
+.pageTitle,
+.sectionTitle,
+.osdTitle,
+.actionSheetTitle {
+  font-family: var(--display);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+.detailSectionContent {
+  line-height: 1.7;
+  letter-spacing: -0.012em;
+}
+
+.itemMiscInfo,
+.osdTimeText,
+.osdMediaInfo,
+.osdSecondaryMediaInfo,
+.cardText-secondary {
+  font-family: var(--mono);
+  letter-spacing: 0.06em;
+}
+
+/* ---------------------------------------------------------------- cards */
+
+.cardBox,
+.cardImageContainer {
+  border-radius: 0.35em;
+}
+
+.cardImageContainer {
+  border: 1px solid var(--edge);
+}
+
+/*
+ * Focus has to be obvious across a room. Jellyfin only recolours the border;
+ * this adds an ember bloom, which reads as focus at a distance where a
+ * one-pixel border does not.
+ */
+.card:focus .cardBox.visualCardBox,
+.card:focus .cardBox:not(.visualCardBox) .cardScalable {
+  border-color: var(--ember) !important;
+  box-shadow: 0 0 0 2px var(--ember), 0 0 2.4em rgba(255, 178, 107, 0.28);
+}
+
+.cardFooter-vibrant .cardText-secondary {
+  color: inherit;
+  opacity: 0.5;
+}
+
+/* --------------------------------------------------------- lists & detail */
+
+.listItem-border {
+  border-color: var(--edge) !important;
+}
+
+.listItem:hover {
+  background: var(--ink-2);
+}
+
+.listItem:focus {
+  background: var(--ink-3);
+}
+
+.detailTableBodyRow-shaded:nth-child(2n) {
+  background: rgba(12, 14, 21, 0.9);
+}
+
+.actionsheetDivider {
+  background: var(--edge-2);
+}
+
+.emby-collapsible-button {
+  border-color: var(--edge-2);
+}
+
+/* --------------------------------------------------------- header & chrome */
+
+.skinHeader.semiTransparent {
+  background-color: rgba(7, 8, 12, 0.55);
+}
+
+/* ------------------------------------------------------- inputs & selects */
+
+.emby-input,
+.emby-textarea,
+.emby-select-withcolor {
+  background: var(--ink-3);
+  border-color: var(--ink-3);
+  color: var(--bone);
+}
+
+.emby-input:focus,
+.emby-textarea:focus {
+  border-color: var(--ember);
+}
+
+.emby-select-withcolor:focus {
+  border-color: var(--ember) !important;
+}
+
+.emby-select-withcolor > option {
+  background: var(--ink-2);
+  color: var(--bone);
+}
+
+/* ------------------------------------------------------------ video OSD */
+
+/*
+ * The OSD gets more attention than its size suggests: it is the one surface you
+ * stare at with the room dark and a film paused behind it.
+ */
+.videoOsdBottom {
+  background: linear-gradient(to top, rgba(7, 8, 12, 0.96), rgba(7, 8, 12, 0));
+}
+
+.osdTitle {
+  color: var(--bone);
+}
+
+.osdTimeText,
+.osdMediaInfo,
+.osdSecondaryMediaInfo,
+.osdMediaStatus {
+  color: var(--bone-2);
+}
+
+.osdPoster {
+  border-radius: 0.25em;
+  border: 1px solid var(--edge);
+}
+
+/* The scrubber. Ember for elapsed, a dim bone for the rest of the film. */
+.mdl-slider-background-lower {
+  background-color: var(--ember);
+}
+
+.mdl-slider-background-upper {
+  background-color: var(--edge-2);
+}
+
+.sliderBubble {
+  background: var(--ink-2);
+  border: 1px solid var(--edge-2);
+  color: var(--bone);
+}
+
+.chapterThumbTextContainer {
+  background: var(--ink-2);
+}
+
+.chapterThumbText-dim {
+  color: var(--bone-2);
+}
+
+/* ---------------------------------------------------------- action sheets */
+
+.actionSheet,
+.actionSheetContent {
+  background-color: var(--ink-2);
+  color: var(--bone);
+}
+
+.actionSheetMenuItem:focus {
+  background: var(--ink-3);
+}
+
+.actionSheetItemAsideText {
+  color: var(--bone-2);
+}
+
+/* -------------------------------------------------------------- texture */
+
+/*
+ * Grain and vignette, the two things that make the launcher feel like a
+ * projection booth rather than a web page. Same values as tokens.css, applied
+ * here as pseudo-elements because there is no holox markup in this document to
+ * hang them on.
+ *
+ * Both are suppressed while a video is on screen: :has() spots the OSD, which
+ * only exists on the playback route. Grain over film would be defensible;
+ * a vignette over letterboxed 2.39:1 is not.
+ */
+html::before,
+html::after {
+  content: '';
+  position: fixed;
+  pointer-events: none;
+}
+
+html::before {
+  inset: -50%;
+  z-index: 99999;
+  opacity: 0.35;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+}
+
+html::after {
+  inset: 0;
+  z-index: 99998;
+  background: radial-gradient(120% 100% at 50% 35%, transparent 40%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+html:has(.videoOsdBottom)::before,
+html:has(.videoOsdBottom)::after {
+  content: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html::before { opacity: 0.2; }
+}
+
+/* ----------------------------------------------------------- scrollbars */
+
+* {
+  scrollbar-color: var(--ink-4) var(--ink);
+}
+
+::-webkit-scrollbar-track-piece {
+  background-color: var(--ink-2);
+}
+
+::-webkit-scrollbar-thumb:horizontal,
+::-webkit-scrollbar-thumb:vertical {
+  background: var(--ink-4);
+  border-radius: 2px;
+}
+
+/* -------------------------------------------------- desktop-layout density */
+
+/*
+ * Geometry only, and scoped, because these numbers are chosen for the layout
+ * Jellyfin actually serves here (confirmed: documentElement carries
+ * `layout-desktop`). Switching the client to its TV layout should add a
+ * `.layout-tv` block rather than edit these.
+ *
+ * Everything above is layout-agnostic on purpose, so a layout switch changes
+ * the density and never the palette.
+ */
+.layout-desktop .itemName {
+  letter-spacing: 0.005em;
+}
+
+.layout-desktop .cardText {
+  letter-spacing: 0.03em;
+}
