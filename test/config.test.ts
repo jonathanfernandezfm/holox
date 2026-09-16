@@ -35,6 +35,18 @@ describe('loadSources', () => {
     expect(source?.icon).toBeTruthy();
   });
 
+  it('leaves a source free to navigate anywhere unless it opts into stayOnSite', () => {
+    write({
+      sources: [
+        { id: 'free', name: 'Free', url: 'https://x.test' },
+        { id: 'locked', name: 'Locked', url: 'https://y.test', stayOnSite: true },
+      ],
+    });
+    const [free, locked] = loadSources(path);
+    expect(free?.stayOnSite).toBe(false);
+    expect(locked?.stayOnSite).toBe(true);
+  });
+
   it('rejects a non kebab-case id', () => {
     write({ sources: [{ id: 'Not Valid', name: 'X', url: 'https://x.test' }] });
     expect(() => loadSources(path)).toThrow(/kebab-case/);

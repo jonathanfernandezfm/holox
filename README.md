@@ -21,6 +21,8 @@ here breaks when a site changes its markup.
 - **Search that survives redesigns.** URL-based per source, with an in-page
   fallback, and a plain "type to the screen" mode when neither works.
 - **Cast.** Send any URL from the phone to the TV.
+- **Pop-up guard.** Tabs, pop-ups and ad pages a site tries to open are closed
+  before they can take over the screen.
 
 ## Requirements
 
@@ -38,6 +40,9 @@ npm start
 
 Edge opens fullscreen on the TV showing the launcher. Scan the QR code on
 screen with your phone's camera; it opens the remote and pairs automatically.
+
+Or build the packaged `holox.exe` and skip Node on the TV machine altogether —
+see [Packaged holox.exe](#packaged-holoxexe).
 
 To run without taking over the screen while you are working on it:
 
@@ -102,6 +107,11 @@ Edit `config/sources.json` to change them. A source is a name and a URL:
 `icon` is an emoji or a URL to artwork. `adapter` is optional — leave it out and
 the source still works, it just falls back to the generic search behaviour.
 
+`"stayOnSite": true` stops the page itself from being sent to another site,
+which is how ad-heavy sites hijack the tab you are watching. Navigation within
+the site and players embedded from other domains are unaffected. Leave it off
+for sources whose sign-in crosses domains — Prime Video signs in on amazon.com.
+
 Restart holox after editing.
 
 ### Adapters
@@ -149,6 +159,25 @@ Two things are worth knowing before writing one:
 `@import` cannot ride along, because a constructed stylesheet discards it. holox
 splits imports out and adds them as ordinary `<link>`s, so font imports in a
 skin work normally.
+
+### Pop-ups and ads
+
+Ad-funded sites open pop-ups and new tabs on almost any click. In kiosk mode each
+one would take the whole screen and leave the remote driving a tab you cannot
+see, so holox does not allow them: any tab it did not open itself is closed as
+soon as the browser announces it, the tab you were watching comes back to the
+front, and the phone briefly says what was blocked. Tabs that were already open
+when holox attached to a browser are left alone.
+
+The same guard also:
+
+- **refuses downloads**, which on those sites are only ever fake "player update"
+  installers;
+- **dismisses JavaScript dialogs** — `alert()` scams, "Leave site?" — since
+  nobody is at the laptop to click OK, and an open dialog freezes the page;
+- **keeps `stayOnSite` sources on their site** (see above). The refused
+  navigation is answered with *204 No Content*, so the page you were on stays
+  exactly where it was rather than being replaced by an error page.
 
 ## Media library
 
@@ -319,13 +348,13 @@ box in the middle of an evening.
 
 ### Start holox at log on
 
+With the packaged exe:
+
 ```powershell
-$node = (Get-Command node).Source
 $me   = "$env:USERDOMAIN\$env:USERNAME"
 
-$action = New-ScheduledTaskAction -Execute $node `
-  -Argument "node_modules\tsx\dist\cli.mjs src\index.ts" `
-  -WorkingDirectory "C:\path\to\holox"
+$action = New-ScheduledTaskAction -Execute "C:\path\to\holox\holox.exe" `
+  -Argument "--no-fix" -WorkingDirectory "C:\path\to\holox"
 
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $me
 $trigger.Delay = "PT20S"   # let the network and Jellyfin come up first
@@ -351,9 +380,13 @@ wrong by default:
   task refuses to start on battery and is killed the moment you unplug.
 - **`-ExecutionTimeLimit 0`.** The default stops the task after three days.
 
-Calling `node` directly rather than `npm start` keeps the process tree to a
-single node process, which is what the restart rule then supervises. A console
-window sits behind the kiosk; Edge is fullscreen on top of it.
+`--no-fix` matters: at log on nobody is there to answer the fix prompt, so the
+checks are printed and holox starts regardless. A console window sits behind the
+kiosk; Edge is fullscreen on top of it.
+
+Running from source instead, point the action at node rather than `npm start`,
+which keeps the process tree to the single process the restart rule supervises:
+`New-ScheduledTaskAction -Execute (Get-Command node).Source -Argument "node_modules\tsx\dist\cli.mjs src\index.ts" -WorkingDirectory "C:\path\to\holox"`.
 
 ### Loose ends
 
@@ -369,6 +402,60 @@ window sits behind the kiosk; Edge is fullscreen on top of it.
   launcher. `Get-ScheduledTask holox | Get-ScheduledTaskInfo` reports the last
   result, and `npm run smoke` exercises the whole remote path.
 
+## Packaged holox.exe
+
+```bash
+npm run export
+```
+
+builds `release/holox/` and `release/holox-<version>-win-x64.zip`:
+
+```
+holox/
+  holox.exe            Node, holox and every dependency in one file
+  web/                 TV and phone UIs, skins
+  config/sources.json  the tiles
+```
+
+Copy the folder anywhere on a Windows machine with Edge; it needs no Node and no
+`npm install`. Double-click `holox.exe` and it checks the machine first:
+
+| Check | Fails / warns when | Can fix |
+|---|---|---|
+| Sources | `config/sources.json` is invalid | |
+| Microsoft Edge | not installed | |
+| Port | 8722 or the DevTools port is taken by something else | |
+| Network | no LAN address, or the network is classified Public | yes, admin |
+| Firewall | no inbound rule named `holox` for the port | yes, admin |
+| Internet | DNS does not resolve | |
+| Local sources | a `localhost` source such as Jellyfin is not answering | |
+| Sleep / Display | Windows sleeps or turns the display off when plugged in | yes |
+
+Only the first three stop holox from starting; the rest are warnings, because
+the TV still works without them. Fixable items are offered in one prompt, and
+Windows asks for administrator permission at most once. If holox is already
+running it says so and does not start a second copy.
+
+After the checks the window becomes holox's log. **Closing it stops holox**,
+Edge included.
+
+```
+holox.exe            check, ask before fixing, start
+holox.exe --fix      fix without asking
+holox.exe --no-fix   never ask (for starting at log on)
+holox.exe --check    check only
+```
+
+Worth knowing:
+
+- **The exe is unsigned**, so on a new machine SmartScreen will say "Windows
+  protected your PC" the first time. *More info → Run anyway*.
+- **`.holox/` is created next to `holox.exe`** and is never exported: it holds
+  pairing tokens and the browser profile with your sign-ins. Pair and sign in
+  again on the exported copy.
+- **Built from the Node that runs the export.** The exe carries that exact
+  `node.exe`, so exporting with Node 22 ships Node 22.
+
 ## Development
 
 ```bash
@@ -377,6 +464,7 @@ npm test           # unit tests
 npm run typecheck
 npm run smoke      # end-to-end checks against a running instance
 npm run shots:jellyfin  # screenshot the skinned Library
+npm run export     # build release/holox/holox.exe
 ```
 
 The smoke test pairs, drives the browser over the real protocol and asserts the

@@ -9,6 +9,7 @@
 import { EventEmitter } from 'node:events';
 import CDP from 'chrome-remote-interface';
 import { logger } from '../logger.js';
+import { hostOf, isSameSite, type TabOwner } from './guard.js';
 import { loadSkin, skinInjectionScript } from './skins.js';
 
 const log = logger('cdp');
@@ -31,17 +32,41 @@ export interface Viewport {
   height: number;
 }
 
-export class BrowserBridge extends EventEmitter {
+export class BrowserBridge extends EventEmitter implements TabOwner {
   private tabs = new Map<string, TabHandle>();
   private activeId: string | null = null;
   private strategy: TabStrategy = 'multi';
   private connected = false;
+  /** Tabs being created but not yet in `tabs`; see TabGuard. */
+  private opening = 0;
 
+  /**
+   * @param siteLocks source id -> the URL whose site that source's tab may not
+   *   leave. Only sources configured with `stayOnSite` appear here.
+   */
   constructor(
     private readonly cdpPort: number,
     private readonly homeUrl: string,
+    private readonly siteLocks: ReadonlyMap<string, string> = new Map(),
   ) {
     super();
+  }
+
+  get isOpening(): boolean {
+    return this.opening > 0;
+  }
+
+  ownsTarget(targetId: string): boolean {
+    for (const tab of this.tabs.values()) {
+      if (tab.targetId === targetId) return true;
+    }
+    return false;
+  }
+
+  /** Put the active tab back in front, after something else took the screen. */
+  async refocus(): Promise<void> {
+    const tab = this.activeTab();
+    if (tab) await CDP.Activate({ port: this.cdpPort, id: tab.targetId });
   }
 
   get isConnected(): boolean {
@@ -94,7 +119,40 @@ export class BrowserBridge extends EventEmitter {
       if (this.tabs.size === 0) this.connected = false;
     });
     client.Page.loadEventFired(() => this.emit('load', targetId));
+    // Nobody is at the laptop to click OK, and an open dialog freezes the page
+    // for the remote too. "Leave site?" is accepted so holox's own navigation
+    // goes through; everything else — scam alerts included — is dismissed.
+    client.Page.javascriptDialogOpening(({ type }) => {
+      void client.Page.handleJavaScriptDialog({ accept: type === 'beforeunload' }).catch(() => undefined);
+    });
     return client;
+  }
+
+  /**
+   * Refuse top-level navigations that leave the source's site, which is how an
+   * ad hijacks the page you are on rather than opening a new one.
+   *
+   * Frames are unaffected — embedded players usually live on another domain —
+   * and so is anything holox navigates to itself, which is always on-site.
+   * The refusal is a 204, not a network error: a browser that gets No Content
+   * for a navigation stays on the current page, where an error would replace
+   * it with an error page.
+   */
+  private async lockToSite(sourceId: string, targetId: string, client: CDP.Client): Promise<void> {
+    const home = this.siteLocks.get(sourceId);
+    if (!home) return;
+    client.Fetch.requestPaused(({ requestId, request, frameId }) => {
+      const topLevel = frameId === targetId;
+      if (!topLevel || isSameSite(request.url, home)) {
+        void client.Fetch.continueRequest({ requestId }).catch(() => undefined);
+        return;
+      }
+      log.info(`kept "${sourceId}" from leaving for ${hostOf(request.url) || request.url}`);
+      this.emit('blocked', request.url);
+      void client.Fetch.fulfillRequest({ requestId, responseCode: 204 }).catch(() => undefined);
+    });
+    await client.Fetch.enable({ patterns: [{ resourceType: 'Document', requestStage: 'Request' }] });
+    log.info(`"${sourceId}" is locked to its own site`);
   }
 
   /**
@@ -128,6 +186,8 @@ export class BrowserBridge extends EventEmitter {
     if (this.strategy === 'single') {
       const home = this.tabs.get(HOME_ID);
       if (!home) throw new Error('not connected');
+      // Locking the one shared tab would also lock holox out of its launcher.
+      if (this.siteLocks.has(sourceId)) log.warn(`"${sourceId}" cannot stay on its site in single-tab mode`);
       await home.client.Page.navigate({ url });
       home.url = url;
       this.activeId = sourceId;
@@ -137,22 +197,29 @@ export class BrowserBridge extends EventEmitter {
 
     let tab = this.tabs.get(sourceId);
     if (!tab) {
+      this.opening += 1;
       try {
         // Opened blank on purpose. A skin has to be registered before the first
         // document exists, and CDP.New with a url has already started loading
         // it — so the tab is created empty, dressed, and only then navigated.
         const target = await CDP.New({ port: this.cdpPort, url: 'about:blank' });
         const client = await this.attach(target.id);
-        await this.applySkin(sourceId, client);
-        await client.Page.navigate({ url });
+        // Claimed before navigating, so the pop-up guard never mistakes the
+        // tab for one of the site's.
         tab = { targetId: target.id, client, url };
         this.tabs.set(sourceId, tab);
+        await this.applySkin(sourceId, client);
+        await this.lockToSite(sourceId, target.id, client);
+        await client.Page.navigate({ url });
         log.info(`opened tab for "${sourceId}"`);
       } catch (err) {
+        this.tabs.delete(sourceId);
         log.warn('cannot open extra tabs; falling back to single-tab mode', err);
         this.strategy = 'single';
         await this.openSource(sourceId, url, navigate);
         return;
+      } finally {
+        this.opening -= 1;
       }
     } else if (navigate && tab.url !== url) {
       // The tab is already warm but we were asked for a specific URL, which is

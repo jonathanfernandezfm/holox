@@ -13,7 +13,8 @@
       "name": "Cine",
       "url": "https://cinehd.vc/home",
       "color": "#a855f7",
-      "icon": "🍿"
+      "icon": "🍿",
+      "stayOnSite": true
     },
     {
       "id": "netflix",

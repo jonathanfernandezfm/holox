@@ -11,6 +11,7 @@ import type { PlaybackProbe } from '../browser/probe.js';
 import type { WindowsControls } from '../system/windows.js';
 import type { SourceConfig } from '../config.js';
 import { canSearch, performSearch } from '../browser/adapters/index.js';
+import { hostOf } from '../browser/guard.js';
 import {
   EMPTY_PLAYBACK,
   NO_CAPABILITIES,
@@ -25,6 +26,8 @@ const log = logger('core');
 
 /** Twice a second: fast enough for a smooth seek bar, cheap enough to ignore. */
 const POLL_INTERVAL_MS = 500;
+/** How long "blocked a pop-up" stays on the phone. */
+const NOTICE_MS = 4000;
 /** Relative jump used by the remote's skip buttons. */
 const SKIP_SECONDS = 15;
 
@@ -75,6 +78,14 @@ export class HoloxCore {
       void this.input.refreshViewport();
     });
     this.bridge.on('connected', () => this.broadcast());
+    this.bridge.on('blocked', (url: string) => {
+      const host = hostOf(url);
+      const notice = host ? `blocked ${host}` : 'blocked a pop-up';
+      this.setHint(notice);
+      setTimeout(() => {
+        if (this.hint === notice) this.setHint(null);
+      }, NOTICE_MS).unref();
+    });
   }
 
   start(): void {

@@ -13,7 +13,14 @@ import { logger } from './logger.js';
 
 const log = logger('config');
 
-export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+/**
+ * Where web/, config/ and .holox/ live. From source that is the repo; in the
+ * packaged holox.exe, whose bundle has no module URL, it is the folder the exe
+ * sits in.
+ */
+export const ROOT =
+  process.env['HOLOX_ROOT'] ??
+  (import.meta.url ? resolve(dirname(fileURLToPath(import.meta.url)), '..') : dirname(process.execPath));
 
 const SourceSchema = z.object({
   /** Stable identifier used on the wire. */
@@ -26,6 +33,12 @@ const SourceSchema = z.object({
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#6366f1'),
   /** Emoji/short glyph, or an http(s) URL to artwork. */
   icon: z.string().max(300).default('▶'),
+  /**
+   * Refuse to let the page itself navigate to another site. For ad-heavy
+   * sources whose clicks hijack the tab; leave off for anything whose sign-in
+   * crosses domains.
+   */
+  stayOnSite: z.boolean().default(false),
 });
 
 export type SourceConfig = z.infer<typeof SourceSchema>;
