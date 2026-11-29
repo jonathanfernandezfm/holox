@@ -1,5 +1,8 @@
 # holox
 
+![Tool](https://img.shields.io/badge/Tool-0a7ea4?style=flat-square)
+![2026](https://img.shields.io/badge/2026-6e7781?style=flat-square)
+
 Turns a laptop wired to a TV into a media device you drive from your phone.
 
 The TV shows a launcher. Pick a source and the screen is handed to that site's
